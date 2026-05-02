@@ -1,0 +1,31 @@
+{
+	auto_https off
+}
+
+http://jellyfin.home {
+	reverse_proxy jellyfin:8096
+}
+
+http://sonarr.home {
+	reverse_proxy sonarr:8989
+}
+
+http://radarr.home {
+	reverse_proxy radarr:7878
+}
+
+http://prowlarr.home {
+	reverse_proxy prowlarr:9696
+}
+
+http://bazarr.home {
+	reverse_proxy bazarr:6767
+}
+
+http://qbittorrent.home {
+	reverse_proxy qbittorrent:8080
+}
+
+http://pihole.home {
+	reverse_proxy pihole:80
+}

@@ -1,0 +1,147 @@
+name: home-media
+
+networks:
+  media_net:
+    driver: bridge
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: caddy
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - /data/config/caddy/data:/data
+      - /data/config/caddy/config:/config
+    ports:
+      - "80:80/tcp"
+    networks:
+      - media_net
+    restart: unless-stopped
+
+  jellyfin:
+    image: lscr.io/linuxserver/jellyfin:latest
+    container_name: jellyfin
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: "${TZ:-Europe/Amsterdam}"
+    group_add:
+      - "${RENDER_GID:-109}"
+    devices:
+      - /dev/dri/renderD128:/dev/dri/renderD128
+    volumes:
+      - /data/config/jellyfin:/config
+      - /data/media/movies:/data/movies
+      - /data/media/series:/data/series
+    ports:
+      - "8096:8096"
+    networks:
+      - media_net
+    restart: unless-stopped
+
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: sonarr
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: "${TZ:-Europe/Amsterdam}"
+    volumes:
+      - /data/config/sonarr:/config
+      - /data:/data
+      - /data/downloads:/downloads
+    ports:
+      - "8989:8989"
+    networks:
+      - media_net
+    restart: unless-stopped
+
+  radarr:
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: radarr
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: "${TZ:-Europe/Amsterdam}"
+    volumes:
+      - /data/config/radarr:/config
+      - /data:/data
+      - /data/downloads:/downloads
+    ports:
+      - "7878:7878"
+    networks:
+      - media_net
+    restart: unless-stopped
+
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:latest
+    container_name: prowlarr
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: "${TZ:-Europe/Amsterdam}"
+    volumes:
+      - /data/config/prowlarr:/config
+    ports:
+      - "9696:9696"
+    networks:
+      - media_net
+    restart: unless-stopped
+
+  bazarr:
+    image: lscr.io/linuxserver/bazarr:latest
+    container_name: bazarr
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: "${TZ:-Europe/Amsterdam}"
+    volumes:
+      - /data/config/bazarr:/config
+      - /data/media/movies:/data/movies
+      - /data/media/series:/data/series
+    ports:
+      - "6767:6767"
+    networks:
+      - media_net
+    restart: unless-stopped
+
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: qbittorrent
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: "${TZ:-Europe/Amsterdam}"
+      WEBUI_PORT: "8080"
+    volumes:
+      - /data/config/qbittorrent:/config
+      - /data/downloads:/downloads
+    ports:
+      - "8080:8080"
+      - "6881:6881"
+      - "6881:6881/udp"
+    networks:
+      - media_net
+    restart: unless-stopped
+
+  pihole:
+    image: pihole/pihole:latest
+    container_name: pihole
+    environment:
+      TZ: "${TZ:-Europe/Amsterdam}"
+      FTLCONF_webserver_api_password: "${PIHOLE_WEBPASSWORD:-change-this-password}"
+      FTLCONF_dns_listeningMode: "ALL"
+      FTLCONF_dns_upstreams: "1.1.1.1;9.9.9.9"
+    volumes:
+      - /data/config/pihole/etc-pihole:/etc/pihole
+    ports:
+      - "${SERVER_IP:-0.0.0.0}:53:53/tcp"
+      - "${SERVER_IP:-0.0.0.0}:53:53/udp"
+      - "8081:80/tcp"
+    cap_add:
+      - NET_ADMIN
+      - SYS_TIME
+      - SYS_NICE
+    networks:
+      - media_net
+    restart: unless-stopped
