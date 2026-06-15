@@ -10,8 +10,8 @@ services:
     container_name: caddy
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - /data/config/caddy/data:/data
-      - /data/config/caddy/config:/config
+      - /media/artur/STORAGE1/data/config/caddy/data:/data
+      - /media/artur/STORAGE1/data/config/caddy/config:/config
     ports:
       - "80:80/tcp"
     networks:
@@ -30,9 +30,9 @@ services:
     devices:
       - /dev/dri/renderD128:/dev/dri/renderD128
     volumes:
-      - /data/config/jellyfin:/config
-      - /data/media/movies:/data/movies
-      - /data/media/series:/data/series
+      - /media/artur/STORAGE1/data/config/jellyfin:/config
+      - /media/artur/STORAGE1/data/media/movies:/data/movies
+      - /media/artur/STORAGE1/data/media/series:/data/series
     ports:
       - "8096:8096"
     networks:
@@ -47,9 +47,9 @@ services:
       PGID: "1000"
       TZ: "${TZ:-Europe/Amsterdam}"
     volumes:
-      - /data/config/sonarr:/config
-      - /data:/data
-      - /data/downloads:/downloads
+      - /media/artur/STORAGE1/data/config/sonarr:/config
+      - /media/artur/STORAGE1/data:/data
+      - /media/artur/STORAGE1/data/downloads:/downloads
     ports:
       - "8989:8989"
     networks:
@@ -64,9 +64,9 @@ services:
       PGID: "1000"
       TZ: "${TZ:-Europe/Amsterdam}"
     volumes:
-      - /data/config/radarr:/config
-      - /data:/data
-      - /data/downloads:/downloads
+      - /media/artur/STORAGE1/data/config/radarr:/config
+      - /media/artur/STORAGE1/data:/data
+      - /media/artur/STORAGE1/data/downloads:/downloads
     ports:
       - "7878:7878"
     networks:
@@ -81,7 +81,7 @@ services:
       PGID: "1000"
       TZ: "${TZ:-Europe/Amsterdam}"
     volumes:
-      - /data/config/prowlarr:/config
+      - /media/artur/STORAGE1/data/config/prowlarr:/config
     ports:
       - "9696:9696"
     networks:
@@ -96,11 +96,36 @@ services:
       PGID: "1000"
       TZ: "${TZ:-Europe/Amsterdam}"
     volumes:
-      - /data/config/bazarr:/config
-      - /data/media/movies:/data/movies
-      - /data/media/series:/data/series
+      - /media/artur/STORAGE1/data/config/bazarr:/config
+      - /media/artur/STORAGE1/data/media/movies:/data/movies
+      - /media/artur/STORAGE1/data/media/series:/data/series
     ports:
       - "6767:6767"
+    networks:
+      - media_net
+    restart: unless-stopped
+
+  seerr:
+    image: ghcr.io/seerr-team/seerr:latest
+    init: true
+    container_name: seerr
+    user: "1000:1000"
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      LOG_LEVEL: "info"
+      PORT: "5055"
+      TZ: "${TZ:-Europe/Amsterdam}"
+    volumes:
+      - /media/artur/STORAGE1/data/config/seerr:/app/config
+    ports:
+      - "5055:5055"
+    healthcheck:
+      test: wget --no-verbose --tries=1 --spider http://localhost:5055/api/v1/settings/public || exit 1
+      start_period: 20s
+      timeout: 3s
+      interval: 15s
+      retries: 3
     networks:
       - media_net
     restart: unless-stopped
@@ -114,8 +139,8 @@ services:
       TZ: "${TZ:-Europe/Amsterdam}"
       WEBUI_PORT: "8080"
     volumes:
-      - /data/config/qbittorrent:/config
-      - /data/downloads:/downloads
+      - /media/artur/STORAGE1/data/config/qbittorrent:/config
+      - /media/artur/STORAGE1/data/downloads:/downloads
     ports:
       - "8080:8080"
       - "6881:6881"
@@ -133,7 +158,7 @@ services:
       FTLCONF_dns_listeningMode: "ALL"
       FTLCONF_dns_upstreams: "1.1.1.1;9.9.9.9"
     volumes:
-      - /data/config/pihole/etc-pihole:/etc/pihole
+      - /media/artur/STORAGE1/data/config/pihole/etc-pihole:/etc/pihole
     ports:
       - "${SERVER_IP:-0.0.0.0}:53:53/tcp"
       - "${SERVER_IP:-0.0.0.0}:53:53/udp"

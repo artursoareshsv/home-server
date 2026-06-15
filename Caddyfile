@@ -22,6 +22,14 @@ http://bazarr.home {
 	reverse_proxy bazarr:6767
 }
 
+http://seerr.home {
+	reverse_proxy seerr:5055
+}
+
+http://overseerr.home {
+	reverse_proxy seerr:5055
+}
+
 http://qbittorrent.home {
 	reverse_proxy qbittorrent:8080
 }
