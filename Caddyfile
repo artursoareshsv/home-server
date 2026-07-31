@@ -2,6 +2,11 @@
 	auto_https off
 }
 
+:80 {
+	root * /srv/homepage
+	file_server
+}
+
 http://jellyfin.home {
 	reverse_proxy jellyfin:8096
 }

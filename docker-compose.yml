@@ -10,12 +10,32 @@ services:
     container_name: caddy
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./homepage:/srv/homepage:ro
       - /media/artur/STORAGE1/data/config/caddy/data:/data
       - /media/artur/STORAGE1/data/config/caddy/config:/config
     ports:
       - "80:80/tcp"
     networks:
       - media_net
+    restart: unless-stopped
+
+  tailscale:
+    image: tailscale/tailscale:latest
+    container_name: tailscale
+    profiles:
+      - remote
+    hostname: "${TAILSCALE_HOSTNAME:-home-media}"
+    network_mode: host
+    environment:
+      TS_AUTHKEY: "${TAILSCALE_AUTHKEY:-}"
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_EXTRA_ARGS: "${TAILSCALE_EXTRA_ARGS:---accept-dns=false}"
+    volumes:
+      - /media/artur/STORAGE1/data/config/tailscale:/var/lib/tailscale
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
     restart: unless-stopped
 
   jellyfin:
