@@ -82,8 +82,7 @@ prepare_directories() {
     "${DATA_ROOT}/config/qbittorrent" \
     "${DATA_ROOT}/config/caddy/data" \
     "${DATA_ROOT}/config/caddy/config" \
-    "${DATA_ROOT}/config/pihole/etc-pihole" \
-    "${DATA_ROOT}/config/tailscale"
+    "${DATA_ROOT}/config/pihole/etc-pihole"
 
   sudo chown -R 1000:1000 "${DATA_ROOT}/config"
   sudo chmod -R 775 "${DATA_ROOT}/config"
@@ -92,11 +91,11 @@ prepare_directories() {
 start_stack() {
   local compose_cmd=(docker compose)
 
-  if [[ -n "${TAILSCALE_AUTHKEY:-}" ]]; then
-    compose_cmd+=(--profile remote)
-    echo "Tailscale auth key found; starting the remote-access profile."
+  if [[ -n "${CLOUDFLARE_TUNNEL_TOKEN:-}" ]]; then
+    compose_cmd+=(--profile cloudflare)
+    echo "Cloudflare Tunnel token found; starting the Cloudflare profile."
   else
-    echo "TAILSCALE_AUTHKEY is empty; starting without Tailscale."
+    echo "CLOUDFLARE_TUNNEL_TOKEN is empty; starting without Cloudflare Tunnel."
   fi
 
   cd "${PROJECT_DIR}"
@@ -151,7 +150,10 @@ configure_etc_hosts() {
   local host
   tmp_file="$(mktemp)"
 
-  grep -v '.home$' /etc/hosts >"${tmp_file}"
+  if ! grep -v '.home$' /etc/hosts >"${tmp_file}"; then
+    rm -f "${tmp_file}"
+    return 1
+  fi
 
   for host in \
     jellyfin.home \
@@ -166,8 +168,12 @@ configure_etc_hosts() {
     echo "${SERVER_IP} ${host}" >>"${tmp_file}"
   done
 
-  sudo cp "${tmp_file}" /etc/hosts
-  rm "${tmp_file}"
+  if ! sudo cp "${tmp_file}" /etc/hosts; then
+    rm -f "${tmp_file}"
+    return 1
+  fi
+
+  rm -f "${tmp_file}"
 
   echo "/etc/hosts updated."
 }
@@ -190,10 +196,10 @@ print_urls() {
   echo "http://${SERVER_IP}:8081/admin Pi-hole"
   echo ""
 
-  if [[ -n "${TAILSCALE_AUTHKEY:-}" ]]; then
-    echo "Tailscale is enabled. Open the same dashboard through this machine's Tailscale IP when away from home."
+  if [[ -n "${CLOUDFLARE_TUNNEL_TOKEN:-}" ]]; then
+    echo "Cloudflare Tunnel is enabled. Open the dashboard through your configured Cloudflare hostname when away from home."
   else
-    echo "Tailscale is not enabled yet. Add TAILSCALE_AUTHKEY to .env, then rerun this script."
+    echo "Cloudflare Tunnel is not enabled. Add CLOUDFLARE_TUNNEL_TOKEN to .env, then rerun this script."
   fi
 }
 

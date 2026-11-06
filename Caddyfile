@@ -2,11 +2,6 @@
 	auto_https off
 }
 
-:80 {
-	root * /srv/homepage
-	file_server
-}
-
 http://jellyfin.home {
 	reverse_proxy jellyfin:8096
 }
@@ -41,4 +36,95 @@ http://qbittorrent.home {
 
 http://pihole.home {
 	reverse_proxy pihole:80
+}
+
+:80 {
+	handle / {
+		root * /srv/homepage
+		file_server
+	}
+
+	@seerrPageRoutes path /movie* /tv* /discover* /search* /requests* /settings* /login* /setup* /person* /collection* /watchlist* /issues* /media* /notifications* /users*
+	redir @seerrPageRoutes /seerr{uri} 302
+
+	handle /jellyfin {
+		redir /jellyfin /jellyfin/
+	}
+	handle /jellyfin/* {
+		reverse_proxy jellyfin:8096 {
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle /sonarr {
+		redir /sonarr /sonarr/
+	}
+	handle /sonarr/* {
+		reverse_proxy sonarr:8989 {
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle /radarr {
+		redir /radarr /radarr/
+	}
+	handle /radarr/* {
+		reverse_proxy radarr:7878 {
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle /prowlarr {
+		redir /prowlarr /prowlarr/
+	}
+	handle /prowlarr/* {
+		reverse_proxy prowlarr:9696 {
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle /bazarr {
+		redir /bazarr /bazarr/
+	}
+	handle /bazarr/* {
+		reverse_proxy bazarr:6767 {
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle /qbittorrent {
+		redir /qbittorrent /qbittorrent/
+	}
+	handle_path /qbittorrent/* {
+		reverse_proxy qbittorrent:8080
+	}
+
+	handle /pihole {
+		redir /pihole /pihole/admin
+	}
+	handle_path /pihole/* {
+		reverse_proxy pihole:80
+	}
+
+	handle /seerr {
+		redir /seerr /seerr/
+	}
+	handle /seerr/* {
+		reverse_proxy seerr-nginx:80 {
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle {
+		rewrite * /seerr{uri}
+		reverse_proxy seerr-nginx:80 {
+			header_up X-Forwarded-Proto https
+		}
+	}
+}
+
+http://seerr.areslab.com.br {
+	reverse_proxy seerr:5055 {
+		header_up X-Forwarded-Proto https
+	}
 }

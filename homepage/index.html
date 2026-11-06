@@ -191,20 +191,20 @@
     <section class="grid" id="services" aria-label="Services"></section>
 
     <footer>
-      Open this page through the LAN IP at home or the Tailscale IP when away.
+      Open this page through the LAN IP at home or your Cloudflare hostname when away.
     </footer>
   </main>
 
   <script>
     const services = [
-      { name: "Jellyfin", port: 8096, path: "/", initials: "JF" },
-      { name: "Seerr", port: 5055, path: "/", initials: "SR" },
-      { name: "Sonarr", port: 8989, path: "/", initials: "SO" },
-      { name: "Radarr", port: 7878, path: "/", initials: "RA" },
-      { name: "Prowlarr", port: 9696, path: "/", initials: "PR" },
-      { name: "Bazarr", port: 6767, path: "/", initials: "BA" },
-      { name: "qBittorrent", port: 8080, path: "/", initials: "QB" },
-      { name: "Pi-hole", port: 8081, path: "/admin", initials: "PH" }
+      { name: "Jellyfin", path: "/jellyfin/", initials: "JF" },
+      { name: "Seerr", path: "/seerr/", initials: "SR" },
+      { name: "Sonarr", path: "/sonarr/", initials: "SO" },
+      { name: "Radarr", path: "/radarr/", initials: "RA" },
+      { name: "Prowlarr", path: "/prowlarr/", initials: "PR" },
+      { name: "Bazarr", path: "/bazarr/", initials: "BA" },
+      { name: "qBittorrent", path: "/qbittorrent/", initials: "QB" },
+      { name: "Pi-hole", path: "/pihole/admin", initials: "PH" }
     ];
 
     const host = window.location.hostname || "192.168.2.20";
@@ -213,7 +213,7 @@
     document.querySelector("#host-label").textContent = host;
 
     for (const service of services) {
-      const url = `${protocol}//${host}:${service.port}${service.path}`;
+      const url = `${protocol}//${host}${service.path}`;
       const card = document.createElement("a");
       card.className = "service";
       card.href = url;

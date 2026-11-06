@@ -19,23 +19,26 @@ services:
       - media_net
     restart: unless-stopped
 
-  tailscale:
-    image: tailscale/tailscale:latest
-    container_name: tailscale
-    profiles:
-      - remote
-    hostname: "${TAILSCALE_HOSTNAME:-home-media}"
-    network_mode: host
-    environment:
-      TS_AUTHKEY: "${TAILSCALE_AUTHKEY:-}"
-      TS_STATE_DIR: /var/lib/tailscale
-      TS_EXTRA_ARGS: "${TAILSCALE_EXTRA_ARGS:---accept-dns=false}"
+  seerr-nginx:
+    image: nginx:1.27-alpine
+    container_name: seerr-nginx
     volumes:
-      - /media/artur/STORAGE1/data/config/tailscale:/var/lib/tailscale
-      - /dev/net/tun:/dev/net/tun
-    cap_add:
-      - NET_ADMIN
-      - NET_RAW
+      - ./nginx-seerr.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - media_net
+    depends_on:
+      seerr:
+        condition: service_healthy
+    restart: unless-stopped
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    profiles:
+      - cloudflare
+    command: tunnel --no-autoupdate run --token "${CLOUDFLARE_TUNNEL_TOKEN:-}"
+    networks:
+      - media_net
     restart: unless-stopped
 
   jellyfin:

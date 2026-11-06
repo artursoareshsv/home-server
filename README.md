@@ -1,6 +1,6 @@
 # Local Home Media Stack
 
-Local Docker Compose stack with Jellyfin, Sonarr, Radarr, Prowlarr, Bazarr, Seerr, qBittorrent, Pi-hole, Caddy, an IP-based homepage, and optional Tailscale remote access.
+Local Docker Compose stack with Jellyfin, Sonarr, Radarr, Prowlarr, Bazarr, Seerr, qBittorrent, Pi-hole, Caddy, an IP-based homepage, and optional Cloudflare Tunnel remote access.
 
 ## Start or Rebuild
 
@@ -17,7 +17,7 @@ The script:
 - creates the `/data` directory structure
 - starts all containers
 - serves a homepage at `http://SERVER_IP`
-- starts Tailscale when `TAILSCALE_AUTHKEY` is set
+- starts Cloudflare Tunnel when `CLOUDFLARE_TUNNEL_TOKEN` is set
 - configures Pi-hole local DNS records for optional `.home` names
 - configures `/etc/hosts` on the server for optional `.home` names
 
@@ -29,7 +29,7 @@ Homepage:
 http://192.168.2.20
 ```
 
-The homepage uses the host you opened it with. If you open it from home as `http://192.168.2.20`, service links use `192.168.2.20:PORT`. If you open it over Tailscale as `http://100.x.y.z`, service links use `100.x.y.z:PORT`.
+The homepage uses the host you opened it with and links to each service through its path. For example, Jellyfin is available at `/jellyfin/` and Sonarr at `/sonarr/`.
 
 Direct ports:
 
@@ -58,17 +58,15 @@ http://qbittorrent.home
 http://pihole.home
 ```
 
-## Tailscale
+## Cloudflare Tunnel
 
-Tailscale is optional and only starts when an auth key is present.
+Cloudflare Tunnel is optional and only starts when a tunnel token is present.
 
-1. Create an auth key in the Tailscale admin console.
-2. Add it to `.env`:
+1. Create a tunnel and copy its token from the Cloudflare Zero Trust dashboard.
+2. Add the token to `.env`:
 
 ```bash
-TAILSCALE_AUTHKEY=tskey-auth-...
-TAILSCALE_HOSTNAME=home-media
-TAILSCALE_EXTRA_ARGS=--accept-dns=false
+CLOUDFLARE_TUNNEL_TOKEN=eyJ...
 ```
 
 3. Start or rebuild:
@@ -77,7 +75,7 @@ TAILSCALE_EXTRA_ARGS=--accept-dns=false
 ./setup-and-start.sh
 ```
 
-After the `tailscale` container joins your tailnet, open the dashboard using this machine's Tailscale IP, for example `http://100.x.y.z`. The dashboard links will automatically point to the same Tailscale IP with each service port.
+After the `cloudflared` container starts, open the hostname configured for the tunnel, for example `https://home.areslab.com.br`. The dashboard links use paths on that hostname.
 
 ## Useful Commands
 
@@ -85,7 +83,7 @@ After the `tailscale` container joins your tailnet, open the dashboard using thi
 sudo docker compose ps
 sudo docker compose logs --tail=100
 sudo docker compose restart caddy
-sudo docker compose --profile remote logs --tail=100 tailscale
+sudo docker compose --profile cloudflare logs --tail=100 cloudflared
 sudo docker logs qbittorrent | grep -i password
 ```
 
