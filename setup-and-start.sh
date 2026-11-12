@@ -11,6 +11,14 @@ load_env() {
     exit 1
   fi
 
+  local env_mode
+  env_mode="$(stat -c '%a' "${PROJECT_DIR}/.env")"
+  local env_permissions=$((8#${env_mode}))
+  if (( (env_permissions & 077) != 0 )); then
+    echo "Refusing to use ${PROJECT_DIR}/.env: permissions must be 600 (run: chmod 600 .env)." >&2
+    exit 1
+  fi
+
   set -a
   # shellcheck source=/dev/null
   source "${PROJECT_DIR}/.env"
@@ -20,6 +28,11 @@ load_env() {
 require_env() {
   : "${SERVER_IP:?SERVER_IP must be set in .env}"
   : "${PIHOLE_WEBPASSWORD:?PIHOLE_WEBPASSWORD must be set in .env}"
+
+  if [[ "${PIHOLE_WEBPASSWORD}" == REPLACE_ME_* || "${PIHOLE_WEBPASSWORD}" == change-this-password ]]; then
+    echo "PIHOLE_WEBPASSWORD still contains the placeholder from .env.example; set a unique password first." >&2
+    exit 1
+  fi
 }
 
 wait_for_url() {
@@ -82,7 +95,8 @@ prepare_directories() {
     "${DATA_ROOT}/config/qbittorrent" \
     "${DATA_ROOT}/config/caddy/data" \
     "${DATA_ROOT}/config/caddy/config" \
-    "${DATA_ROOT}/config/pihole/etc-pihole"
+    "${DATA_ROOT}/config/pihole/etc-pihole" \
+    "${DATA_ROOT}/config/statping"
 
   sudo chown -R 1000:1000 "${DATA_ROOT}/config"
   sudo chmod -R 775 "${DATA_ROOT}/config"

@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the home-media health monitor every 15 minutes
+
+[Timer]
+OnBootSec=5m
+OnUnitActiveSec=15m
+Persistent=true
+Unit=home-media-monitor.service
+
+[Install]
+WantedBy=timers.target

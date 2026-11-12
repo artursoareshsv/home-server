@@ -1,0 +1,11 @@
+[Unit]
+Description=Encrypted home-media Restic backup
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/artur/workspace/jellyfin
+Environment=HOME=/root
+ExecStart=/home/artur/workspace/jellyfin/backup.sh
+

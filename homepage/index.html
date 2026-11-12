@@ -180,7 +180,7 @@
     <header>
       <div>
         <h1>Home Media</h1>
-        <p>Direct links to the services running on this server.</p>
+      <p>Direct links to the services and monitoring running on this server.</p>
       </div>
       <div class="host">
         <span>Using host</span>
@@ -204,7 +204,12 @@
       { name: "Prowlarr", path: "/prowlarr/", initials: "PR" },
       { name: "Bazarr", path: "/bazarr/", initials: "BA" },
       { name: "qBittorrent", path: "/qbittorrent/", initials: "QB" },
-      { name: "Pi-hole", path: "/pihole/admin", initials: "PH" }
+      { name: "Pi-hole", path: "/pihole/admin", initials: "PH" },
+      {
+        name: "Monitoring",
+        path: "/uptime",
+        initials: "ST"
+      }
     ];
 
     const host = window.location.hostname || "192.168.2.20";

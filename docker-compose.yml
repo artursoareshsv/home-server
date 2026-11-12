@@ -5,8 +5,22 @@ networks:
     driver: bridge
 
 services:
+  statping:
+    # Statping-ng 0.93.0; update deliberately and review the digest.
+    image: ghcr.io/statping-ng/statping-ng:0.93.0@sha256:f459a545d910c8ecf071f9da956733330af5623b2e5109ce277544fd078c4bfc
+    container_name: statping
+    environment:
+      BASE_PATH: "uptime"
+      PORT: "8080"
+    volumes:
+      - /media/artur/STORAGE1/data/config/statping:/app
+    networks:
+      - media_net
+    restart: unless-stopped
+
   caddy:
-    image: caddy:2-alpine
+    # Caddy v2.11.4; update deliberately and review the digest.
+    image: caddy:2.11.4-alpine@sha256:77c07d5ebfa5be9fd6c820d2094ae662c9e7eeb9bf98346b7f639900263ee2a2
     container_name: caddy
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
@@ -17,10 +31,20 @@ services:
       - "80:80/tcp"
     networks:
       - media_net
+    depends_on:
+      seerr-nginx:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1/"]
+      start_period: 10s
+      timeout: 3s
+      interval: 30s
+      retries: 3
     restart: unless-stopped
 
   seerr-nginx:
-    image: nginx:1.27-alpine
+    # Nginx 1.27-alpine; update deliberately and review the digest.
+    image: nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
     container_name: seerr-nginx
     volumes:
       - ./nginx-seerr.conf:/etc/nginx/conf.d/default.conf:ro
@@ -29,20 +53,37 @@ services:
     depends_on:
       seerr:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1/seerr/api/v1/settings/public"]
+      start_period: 5s
+      timeout: 3s
+      interval: 30s
+      retries: 3
     restart: unless-stopped
 
   cloudflared:
-    image: cloudflare/cloudflared:latest
+    # cloudflared image pinned by digest; update deliberately and review the digest.
+    image: cloudflare/cloudflared@sha256:4955524aeaa379e154023d5a027c250f7b35041a2e7e950cf13f144bc9b9c5ba
     container_name: cloudflared
     profiles:
       - cloudflare
-    command: tunnel --no-autoupdate run --token "${CLOUDFLARE_TUNNEL_TOKEN:-}"
+    command: tunnel --no-autoupdate --metrics 0.0.0.0:20241 run --token "${CLOUDFLARE_TUNNEL_TOKEN:-}"
+    depends_on:
+      caddy:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "cloudflared", "--metrics", "127.0.0.1:20241", "tunnel", "ready"]
+      start_period: 20s
+      timeout: 5s
+      interval: 30s
+      retries: 3
     networks:
       - media_net
     restart: unless-stopped
 
   jellyfin:
-    image: lscr.io/linuxserver/jellyfin:latest
+    # LinuxServer Jellyfin 10.11.11ubu2404-ls36; update deliberately and review the digest.
+    image: lscr.io/linuxserver/jellyfin@sha256:c123ef2f82195e377d8ca3df275f13f9dfa5c6e61b195958662b42b5e54362ab
     container_name: jellyfin
     environment:
       PUID: "1000"
@@ -56,14 +97,23 @@ services:
       - /media/artur/STORAGE1/data/config/jellyfin:/config
       - /media/artur/STORAGE1/data/media/movies:/data/movies
       - /media/artur/STORAGE1/data/media/series:/data/series
-    ports:
-      - "8096:8096"
+    # Transcode segments are short-lived and benefit from SSD/RAM-backed I/O.
+    # Mount the configured Jellyfin transcode directory directly.
+    tmpfs:
+      - /config/cache/transcodes:size=${JELLYFIN_TRANSCODE_TMPFS_SIZE:-8g},uid=1000,gid=1000,mode=1770
     networks:
       - media_net
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://127.0.0.1:8096/health"]
+      start_period: 30s
+      timeout: 5s
+      interval: 30s
+      retries: 5
     restart: unless-stopped
 
   sonarr:
-    image: lscr.io/linuxserver/sonarr:latest
+    # LinuxServer Sonarr 4.0.17.2952-ls314; update deliberately and review the digest.
+    image: lscr.io/linuxserver/sonarr@sha256:02bc962946fef994e67a38152446df25c10a52f8583aefeeb6467f9dd44cab99
     container_name: sonarr
     environment:
       PUID: "1000"
@@ -72,15 +122,19 @@ services:
     volumes:
       - /media/artur/STORAGE1/data/config/sonarr:/config
       - /media/artur/STORAGE1/data:/data
-      - /media/artur/STORAGE1/data/downloads:/downloads
-    ports:
-      - "8989:8989"
     networks:
       - media_net
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:8989/ping"]
+      start_period: 30s
+      timeout: 5s
+      interval: 30s
+      retries: 5
     restart: unless-stopped
 
   radarr:
-    image: lscr.io/linuxserver/radarr:latest
+    # LinuxServer Radarr 6.2.1.10461-ls306; update deliberately and review the digest.
+    image: lscr.io/linuxserver/radarr@sha256:7b45af3b660f5ff5f7d6d625bfa99960cb9265e902f1bef136486f6d2be73ee9
     container_name: radarr
     environment:
       PUID: "1000"
@@ -89,15 +143,19 @@ services:
     volumes:
       - /media/artur/STORAGE1/data/config/radarr:/config
       - /media/artur/STORAGE1/data:/data
-      - /media/artur/STORAGE1/data/downloads:/downloads
-    ports:
-      - "7878:7878"
     networks:
       - media_net
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:7878/ping"]
+      start_period: 30s
+      timeout: 5s
+      interval: 30s
+      retries: 5
     restart: unless-stopped
 
   prowlarr:
-    image: lscr.io/linuxserver/prowlarr:latest
+    # LinuxServer Prowlarr 2.4.0.5397-ls149; update deliberately and review the digest.
+    image: lscr.io/linuxserver/prowlarr@sha256:a46d0ce0a8236bc4e065fe7c91a55d026c9d849620c5845250519b977d8857f3
     container_name: prowlarr
     environment:
       PUID: "1000"
@@ -105,14 +163,19 @@ services:
       TZ: "${TZ:-Europe/Amsterdam}"
     volumes:
       - /media/artur/STORAGE1/data/config/prowlarr:/config
-    ports:
-      - "9696:9696"
     networks:
       - media_net
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:9696/ping"]
+      start_period: 30s
+      timeout: 5s
+      interval: 30s
+      retries: 5
     restart: unless-stopped
 
   bazarr:
-    image: lscr.io/linuxserver/bazarr:latest
+    # LinuxServer Bazarr v1.5.6-ls350; update deliberately and review the digest.
+    image: lscr.io/linuxserver/bazarr@sha256:4b5e510042bf471c8bafab89cada9774fba2fb25f16ec64235151cacbe847c10
     container_name: bazarr
     environment:
       PUID: "1000"
@@ -122,14 +185,19 @@ services:
       - /media/artur/STORAGE1/data/config/bazarr:/config
       - /media/artur/STORAGE1/data/media/movies:/data/movies
       - /media/artur/STORAGE1/data/media/series:/data/series
-    ports:
-      - "6767:6767"
     networks:
       - media_net
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:6767/api/system/status"]
+      start_period: 30s
+      timeout: 5s
+      interval: 30s
+      retries: 5
     restart: unless-stopped
 
   seerr:
-    image: ghcr.io/seerr-team/seerr:latest
+    # Seerr v3.3.0; update deliberately and review the digest.
+    image: ghcr.io/seerr-team/seerr@sha256:c92d2dc117f62185e7bcb88cd56efd374ea79210eaf433275449e8d5988eb5a8
     init: true
     container_name: seerr
     user: "1000:1000"
@@ -141,8 +209,6 @@ services:
       TZ: "${TZ:-Europe/Amsterdam}"
     volumes:
       - /media/artur/STORAGE1/data/config/seerr:/app/config
-    ports:
-      - "5055:5055"
     healthcheck:
       test: wget --no-verbose --tries=1 --spider http://localhost:5055/api/v1/settings/public || exit 1
       start_period: 20s
@@ -154,7 +220,8 @@ services:
     restart: unless-stopped
 
   qbittorrent:
-    image: lscr.io/linuxserver/qbittorrent:latest
+    # LinuxServer qBittorrent 5.2.1_v2.0.13-ls461; update deliberately and review the digest.
+    image: lscr.io/linuxserver/qbittorrent@sha256:1fc3067c4e684a4139be2e17915a63e9355ccba91c954a330d33fcb033bf7e71
     container_name: qbittorrent
     environment:
       PUID: "1000"
@@ -163,29 +230,34 @@ services:
       WEBUI_PORT: "8080"
     volumes:
       - /media/artur/STORAGE1/data/config/qbittorrent:/config
-      - /media/artur/STORAGE1/data/downloads:/downloads
+      - /media/artur/STORAGE1/data:/data
     ports:
-      - "8080:8080"
       - "6881:6881"
       - "6881:6881/udp"
     networks:
       - media_net
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:8080/"]
+      start_period: 30s
+      timeout: 5s
+      interval: 30s
+      retries: 5
     restart: unless-stopped
 
   pihole:
-    image: pihole/pihole:latest
+    # Pi-hole 2026.06.0; update deliberately and review the digest.
+    image: pihole/pihole@sha256:8ea95136e7c8c15b42d88eadf1a3875421aa1be30ad39e50f661188cc986fb27
     container_name: pihole
     environment:
       TZ: "${TZ:-Europe/Amsterdam}"
-      FTLCONF_webserver_api_password: "${PIHOLE_WEBPASSWORD:-change-this-password}"
+      FTLCONF_webserver_api_password: "${PIHOLE_WEBPASSWORD:?PIHOLE_WEBPASSWORD must be set in .env}"
       FTLCONF_dns_listeningMode: "ALL"
       FTLCONF_dns_upstreams: "1.1.1.1;9.9.9.9"
     volumes:
       - /media/artur/STORAGE1/data/config/pihole/etc-pihole:/etc/pihole
     ports:
-      - "${SERVER_IP:-0.0.0.0}:53:53/tcp"
-      - "${SERVER_IP:-0.0.0.0}:53:53/udp"
-      - "8081:80/tcp"
+      - "${SERVER_IP:?SERVER_IP must be set in .env}:53:53/tcp"
+      - "${SERVER_IP:?SERVER_IP must be set in .env}:53:53/udp"
     cap_add:
       - NET_ADMIN
       - SYS_TIME

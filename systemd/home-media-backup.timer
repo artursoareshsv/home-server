@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily encrypted home-media Restic backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+RandomizedDelaySec=30m
+Unit=home-media-backup.service
+
+[Install]
+WantedBy=timers.target
+

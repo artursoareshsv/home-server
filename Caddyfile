@@ -106,6 +106,13 @@ http://pihole.home {
 		reverse_proxy pihole:80
 	}
 
+	handle /uptime {
+		reverse_proxy statping:8080
+	}
+	handle /uptime/* {
+		reverse_proxy statping:8080
+	}
+
 	handle /seerr {
 		redir /seerr /seerr/
 	}
