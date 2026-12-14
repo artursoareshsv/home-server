@@ -21,7 +21,7 @@ provisioning procedure.
 ## Start or Rebuild
 
 ```bash
-cd /home/artur/workspace/jellyfin
+cd /home/artur/workspace/home-server
 cp .env.example .env
 chmod 600 .env
 # Edit .env before first run and replace every secret placeholder.
@@ -213,7 +213,7 @@ The snapshot is refreshed every 5 minutes by a user crontab entry, so no root
 access is needed:
 
 ```cron
-*/5 * * * * MONITOR_STATE_DIR=/home/artur/.local/state/home-media-monitor /home/artur/workspace/jellyfin/monitor-host.sh --storage-only >/dev/null 2>&1
+*/5 * * * * MONITOR_STATE_DIR=/home/artur/.local/state/home-media-monitor /home/artur/workspace/home-server/monitor-host.sh --storage-only >/dev/null 2>&1
 ```
 
 `--storage-only` writes `storage.json` and exits before the alert checks, which
@@ -227,7 +227,7 @@ runs from the systemd timer instead:
 ```bash
 sudo install -o root -g root -m 600 monitor.env.example /etc/home-media/monitor.env
 sudoedit /etc/home-media/monitor.env
-sudo install -m 755 monitor-host.sh /home/artur/workspace/jellyfin/monitor-host.sh
+sudo install -m 755 monitor-host.sh /home/artur/workspace/home-server/monitor-host.sh
 sudo install -m 644 systemd/home-media-monitor.service systemd/home-media-monitor.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now home-media-monitor.timer
@@ -284,8 +284,8 @@ sudo -u artur restic init --repo "$RESTIC_REPOSITORY" --password-file "$RESTIC_P
 Run and verify the first backup manually:
 
 ```bash
-sudo /home/artur/workspace/jellyfin/backup.sh
-sudo /home/artur/workspace/jellyfin/restore-test.sh
+sudo /home/artur/workspace/home-server/backup.sh
+sudo /home/artur/workspace/home-server/restore-test.sh
 ```
 
 Enable the daily systemd timer:

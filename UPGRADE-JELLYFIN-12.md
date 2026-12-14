@@ -99,7 +99,7 @@ Do all of this while 10.11.11 is still running.
 - [ ] Schedule **outside 03:30–04:30** to avoid the backup timer.
 - [ ] Confirm the working tree state before editing (there are existing uncommitted changes):
       ```bash
-      cd /home/artur/workspace/jellyfin
+      cd /home/artur/workspace/home-server
       git status --short
       ```
       Commit or stash unrelated work first, so the upgrade diff is reviewable.
@@ -143,7 +143,7 @@ The 12.0 migration rewrites the database. **Downgrading the image alone is not a
 ### 6.1 Restic snapshot (primary)
 
 ```bash
-cd /home/artur/workspace/jellyfin
+cd /home/artur/workspace/home-server
 sudo ./backup.sh            # stops the stack, snapshots config + compose, restarts it
 sudo ./restore-test.sh      # prove the snapshot is restorable
 ```
@@ -172,7 +172,7 @@ Keep this copy until 12.4 has run cleanly for at least a week.
 ### 6.3 Rollback procedure (tested on paper, run only if needed)
 
 ```bash
-cd /home/artur/workspace/jellyfin
+cd /home/artur/workspace/home-server
 docker compose stop jellyfin
 
 # restore only the Jellyfin config tree from restic

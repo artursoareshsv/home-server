@@ -5,5 +5,5 @@ After=network-online.target docker.service
 
 [Service]
 Type=oneshot
-WorkingDirectory=/home/artur/workspace/jellyfin
-ExecStart=/home/artur/workspace/jellyfin/monitor-host.sh
+WorkingDirectory=/home/artur/workspace/home-server
+ExecStart=/home/artur/workspace/home-server/monitor-host.sh
