@@ -39,9 +39,12 @@ fi
 
 paths=(
   "${DATA_ROOT}/config"
-  "${PROJECT_DIR}/docker-compose.yml"
+  "${PROJECT_DIR}/compose"
+  "${PROJECT_DIR}/Makefile"
+  "${PROJECT_DIR}/legacy/docker-compose.legacy.yml"
   "${PROJECT_DIR}/Caddyfile"
   "${PROJECT_DIR}/nginx-seerr.conf"
+  "${PROJECT_DIR}/scripts/compose-new.sh"
   "${PROJECT_DIR}/setup-and-start.sh"
 )
 
@@ -52,15 +55,15 @@ fi
 stack_stopped=false
 restore_stack() {
   if [[ "${stack_stopped}" == true ]]; then
-    echo "Starting the Compose stack..."
-    docker compose -f "${PROJECT_DIR}/docker-compose.yml" start
+    echo "Starting the new Compose stacks..."
+    (cd "${PROJECT_DIR}" && make up)
   fi
 }
 trap restore_stack EXIT
 
 if [[ "${BACKUP_STOP_STACK,,}" == true ]]; then
-  echo "Stopping the Compose stack for a consistent application snapshot..."
-  docker compose -f "${PROJECT_DIR}/docker-compose.yml" stop
+  echo "Stopping the new Compose stacks for a consistent application snapshot..."
+  (cd "${PROJECT_DIR}" && make down)
   stack_stopped=true
 fi
 
@@ -72,6 +75,8 @@ restic backup \
   --exclude-caches \
   --exclude '**/cache/**' \
   --exclude '**/logs/**' \
+  --exclude '**/__pycache__/**' \
+  --exclude '**/*.pyc' \
   "${paths[@]}"
 
 echo "Applying retention policy and pruning old data..."

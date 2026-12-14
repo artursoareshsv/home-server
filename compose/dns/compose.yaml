@@ -1,0 +1,20 @@
+name: home-dns
+networks:
+  proxy:
+    external: true
+services:
+  pihole:
+    image: pihole/pihole@sha256:8ea95136e7c8c15b42d88eadf1a3875421aa1be30ad39e50f661188cc986fb27
+    environment:
+      TZ: "${TZ:-Europe/Amsterdam}"
+      FTLCONF_webserver_api_password: "${PIHOLE_WEBPASSWORD:?PIHOLE_WEBPASSWORD must be set in .env}"
+      FTLCONF_dns_listeningMode: "ALL"
+      FTLCONF_dns_upstreams: "1.1.1.1;9.9.9.9"
+    volumes: ["${DATA_ROOT:-/media/artur/STORAGE1/data}/config/pihole/etc-pihole:/etc/pihole"]
+    ports:
+      - "${SERVER_IP:?SERVER_IP must be set in .env}:53:53/tcp"
+      - "${SERVER_IP:?SERVER_IP must be set in .env}:53:53/udp"
+      - "${SERVER_IP:?SERVER_IP must be set in .env}:8081:80/tcp"
+    cap_add: [NET_ADMIN, SYS_TIME, SYS_NICE]
+    networks: [proxy]
+    restart: unless-stopped

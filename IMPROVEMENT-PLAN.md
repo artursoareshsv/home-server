@@ -378,13 +378,19 @@ Do not add services until backups, storage monitoring, and access control are in
 - [Docker Compose production guidance](https://docs.docker.com/compose/how-tos/production/)
 - [Docker Compose trust model](https://docs.docker.com/compose/trust-model/)
 - [Caddy reverse proxy documentation](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
-- [Statping-ng project](https://github.com/statping-ng/statping-ng)
 
 ## Change log
 
+- 2026-11-24 — Refreshed the homepage storage snapshot from the user crontab via `monitor-host.sh --storage-only`, so it works without root.
+- 2026-11-24 — Dropped the standalone status dashboard; the homepage now shows service health and media-storage capacity.
+- 2026-11-19 — Replaced Statping-ng with the path-aware uptime dashboard in `../uptime-dashboard/`.
 - 2026-11-06 — Completed the encrypted backup implementation, first snapshot, restore verification, and systemd timer activation.
 - 2026-11-06 — Removed redundant web UI host-port publications while preserving Cloudflare Tunnel access through Caddy.
 - 2026-11-06 — Initial audit and improvement plan created.
 
 ## Re do
-Statping-ng is a horible UI. Uptime looks better. So we need to find something else. 
+Statping-ng is a horrible UI. Uptime looks better. So we need to find something else.
+
+Resolved 2026-11-24: dropped the standalone status dashboard. The homepage now
+shows service health and media-storage capacity directly, with no separate
+status service to maintain.

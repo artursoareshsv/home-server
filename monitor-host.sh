@@ -38,11 +38,22 @@ add_issue() {
   issues+=("$1")
 }
 
+storage_total_bytes=null
+storage_used_bytes=null
+storage_avail_bytes=null
+storage_used_percent=null
+storage_inode_percent=null
+
 if ! mountpoint -q "${STORAGE_MOUNT}" || [[ ! -d "${DATA_ROOT}" ]]; then
   add_issue "storage mount is unavailable: ${STORAGE_MOUNT}"
 else
   storage_used="$(df -P "${DATA_ROOT}" | awk 'NR==2 {gsub(/%/,"",$5); print $5}')"
   storage_inodes="$(df -P -i "${DATA_ROOT}" | awk 'NR==2 {gsub(/%/,"",$5); print $5}')"
+  storage_total_bytes="$(df -B1 -P "${DATA_ROOT}" | awk 'NR==2 {print $2}')"
+  storage_used_bytes="$(df -B1 -P "${DATA_ROOT}" | awk 'NR==2 {print $3}')"
+  storage_avail_bytes="$(df -B1 -P "${DATA_ROOT}" | awk 'NR==2 {print $4}')"
+  storage_used_percent="${storage_used}"
+  storage_inode_percent="${storage_inodes}"
   if (( storage_used >= STORAGE_CRITICAL_PERCENT )); then
     add_issue "storage usage is ${storage_used}% (critical threshold ${STORAGE_CRITICAL_PERCENT}%)"
   elif (( storage_used >= STORAGE_WARN_PERCENT )); then
@@ -53,6 +64,29 @@ else
   elif (( storage_inodes >= INODE_WARN_PERCENT )); then
     add_issue "inode usage is ${storage_inodes}% (warning threshold ${INODE_WARN_PERCENT}%)"
   fi
+fi
+
+# Publish storage data for the homepage. Caddy serves this file from
+# ${PROJECT_DIR}/homepage/storage.json, so the page can render capacity
+# without another service or a database.
+storage_json_tmp="$(mktemp)"
+printf '{"checked_at":"%s","path":"%s","total_bytes":%s,"used_bytes":%s,"avail_bytes":%s,"used_percent":%s,"inode_used_percent":%s}\n' \
+  "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  "${STORAGE_MOUNT}" \
+  "${storage_total_bytes}" \
+  "${storage_used_bytes}" \
+  "${storage_avail_bytes}" \
+  "${storage_used_percent}" \
+  "${storage_inode_percent}" >"${storage_json_tmp}"
+install -m 644 "${storage_json_tmp}" "${PROJECT_DIR}/homepage/storage.json"
+rm -f "${storage_json_tmp}"
+
+# --storage-only refreshes the homepage snapshot and stops. It lets the user
+# crontab keep storage.json current without the root-owned state and alert
+# checks below, so the homepage stays accurate even when the systemd timer is
+# not installed.
+if [[ "${1:-}" == "--storage-only" ]]; then
+  exit 0
 fi
 
 if [[ -n "${SMART_DEVICE}" ]]; then
@@ -93,14 +127,34 @@ if [[ -n "${UPS_NAME}" ]]; then
   fi
 fi
 
-if command -v docker >/dev/null 2>&1 && [[ -f "${PROJECT_DIR}/docker-compose.yml" ]]; then
+if command -v docker >/dev/null 2>&1 && [[ -f "${PROJECT_DIR}/Makefile" ]]; then
+  compose_files=(
+    "${PROJECT_DIR}/compose/dns/compose.yaml"
+    "${PROJECT_DIR}/compose/media/compose.yaml"
+    "${PROJECT_DIR}/compose/edge/compose.yaml"
+  )
   while IFS= read -r container; do
     [[ -z "${container}" ]] && continue
     inspect="$(docker inspect --format '{{.Name}} {{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "${container}" 2>/dev/null || true)"
     if [[ "${inspect}" == *" unhealthy"* || "${inspect}" == *" exited"* || "${inspect}" == *" dead"* ]]; then
       add_issue "container is not healthy: ${inspect#/}"
     fi
-  done < <(cd "${PROJECT_DIR}" && docker compose ps -aq 2>/dev/null || true)
+  done < <(
+    for compose_file in "${compose_files[@]}"; do
+      docker compose --env-file "${PROJECT_DIR}/.env" -f "${compose_file}" ps -aq 2>/dev/null || true
+    done | sort -u
+  )
+fi
+
+# The Home Assistant stack is a separate Compose project.
+if command -v docker >/dev/null 2>&1; then
+  for container in homeassistant mosquitto; do
+    inspect="$(docker inspect --format '{{.Name}} {{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "${container}" 2>/dev/null || true)"
+    [[ -z "${inspect}" ]] && continue
+    if [[ "${inspect}" == *" unhealthy"* || "${inspect}" == *" exited"* || "${inspect}" == *" dead"* ]]; then
+      add_issue "container is not healthy: ${inspect#/}"
+    fi
+  done
 fi
 
 backup_stamp="${BACKUP_SUCCESS_FILE:-${STATE_DIR}/backup.success}"
@@ -111,7 +165,8 @@ elif (( $(date +%s) - $(stat -c %Y "${backup_stamp}") > MAX_BACKUP_AGE_HOURS * 3
 fi
 
 if [[ -n "${CLOUDFLARE_TUNNEL_TOKEN:-}" ]] && command -v docker >/dev/null 2>&1; then
-  tunnel_state="$(docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' cloudflared 2>/dev/null || true)"
+  tunnel_container="$(docker compose --env-file "${PROJECT_DIR}/.env" -f "${PROJECT_DIR}/compose/edge/compose.yaml" ps -q cloudflared 2>/dev/null || true)"
+  tunnel_state="$(docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "${tunnel_container}" 2>/dev/null || true)"
   [[ -z "${tunnel_state}" || "${tunnel_state}" == *" unhealthy"* || "${tunnel_state}" == exited* ]] && add_issue "Cloudflare Tunnel is not healthy (${tunnel_state:-not running})"
 fi
 

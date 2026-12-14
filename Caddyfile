@@ -38,10 +38,28 @@ http://pihole.home {
 	reverse_proxy pihole:80
 }
 
+http://homeassistant.home {
+	reverse_proxy host.docker.internal:8123
+}
+
 :80 {
-	handle / {
+	# Unauthenticated liveness endpoint for the container healthcheck.
+	handle /healthz {
+		respond "ok" 200
+	}
+
+	@icons path /icons/*
+	handle @icons {
 		root * /srv/homepage
 		file_server
+		header Cache-Control "public, max-age=604800"
+	}
+
+	@homepage path / /index.html /storage.json
+	handle @homepage {
+		root * /srv/homepage
+		file_server
+		header Cache-Control "no-cache"
 	}
 
 	@seerrPageRoutes path /movie* /tv* /discover* /search* /requests* /settings* /login* /setup* /person* /collection* /watchlist* /issues* /media* /notifications* /users*
@@ -106,11 +124,10 @@ http://pihole.home {
 		reverse_proxy pihole:80
 	}
 
-	handle /uptime {
-		reverse_proxy statping:8080
-	}
-	handle /uptime/* {
-		reverse_proxy statping:8080
+	# The old status dashboard is gone; send stale bookmarks to the homepage.
+	redir /uptime / 302
+	handle_path /uptime/* {
+		redir * / 302
 	}
 
 	handle /seerr {
@@ -120,6 +137,22 @@ http://pihole.home {
 		reverse_proxy seerr-nginx:80 {
 			header_up X-Forwarded-Proto https
 		}
+	}
+
+	# Home Assistant cannot be served from a subpath (upstream limitation:
+	# home-assistant/core#21113). Send /ha links to the dedicated hostname
+	# and keep the rest of the path, so a bookmark like /ha/lovelace/0
+	# still lands on the right dashboard. The manifest stays on this origin
+	# so the homepage can check Home Assistant without a cross-origin request.
+	@haManifest path /ha/manifest.json
+	handle @haManifest {
+		rewrite * /manifest.json
+		reverse_proxy host.docker.internal:8123
+	}
+
+	redir /ha https://ha.areslab.com.br/ 302
+	handle_path /ha/* {
+		redir https://ha.areslab.com.br{uri} 302
 	}
 
 	handle {
@@ -132,6 +165,12 @@ http://pihole.home {
 
 http://seerr.areslab.com.br {
 	reverse_proxy seerr:5055 {
+		header_up X-Forwarded-Proto https
+	}
+}
+
+http://ha.areslab.com.br {
+	reverse_proxy host.docker.internal:8123 {
 		header_up X-Forwarded-Proto https
 	}
 }

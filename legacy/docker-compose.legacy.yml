@@ -5,23 +5,13 @@ networks:
     driver: bridge
 
 services:
-  statping:
-    # Statping-ng 0.93.0; update deliberately and review the digest.
-    image: ghcr.io/statping-ng/statping-ng:0.93.0@sha256:f459a545d910c8ecf071f9da956733330af5623b2e5109ce277544fd078c4bfc
-    container_name: statping
-    environment:
-      BASE_PATH: "uptime"
-      PORT: "8080"
-    volumes:
-      - /media/artur/STORAGE1/data/config/statping:/app
-    networks:
-      - media_net
-    restart: unless-stopped
-
   caddy:
     # Caddy v2.11.4; update deliberately and review the digest.
     image: caddy:2.11.4-alpine@sha256:77c07d5ebfa5be9fd6c820d2094ae662c9e7eeb9bf98346b7f639900263ee2a2
     container_name: caddy
+    # Lets Caddy reach the host-network Home Assistant container on port 8123.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./homepage:/srv/homepage:ro
@@ -35,7 +25,7 @@ services:
       seerr-nginx:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1/"]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1/healthz"]
       start_period: 10s
       timeout: 3s
       interval: 30s
@@ -82,8 +72,8 @@ services:
     restart: unless-stopped
 
   jellyfin:
-    # LinuxServer Jellyfin 10.11.11ubu2404-ls36; update deliberately and review the digest.
-    image: lscr.io/linuxserver/jellyfin@sha256:c123ef2f82195e377d8ca3df275f13f9dfa5c6e61b195958662b42b5e54362ab
+    # LinuxServer Jellyfin 12.4ubu2604-ls61; update deliberately and review the digest.
+    image: lscr.io/linuxserver/jellyfin@sha256:1c60c32d1de1529cc58ea6c7879dd47f89d0d88082b085a66214243de3150b5c
     container_name: jellyfin
     environment:
       PUID: "1000"

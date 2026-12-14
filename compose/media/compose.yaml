@@ -1,0 +1,95 @@
+name: home-media-v2
+
+networks:
+  proxy:
+    external: true
+  media:
+    driver: bridge
+
+services:
+  jellyfin:
+    image: lscr.io/linuxserver/jellyfin@sha256:1c60c32d1de1529cc58ea6c7879dd47f89d0d88082b085a66214243de3150b5c
+    environment: {PUID: "1000", PGID: "1000", TZ: "${TZ:-Europe/Amsterdam}"}
+    group_add: ["${RENDER_GID:-109}"]
+    devices: ["/dev/dri/renderD128:/dev/dri/renderD128"]
+    volumes:
+      - "${DATA_ROOT:-/media/artur/STORAGE1/data}/config/jellyfin:/config"
+      - "${DATA_ROOT:-/media/artur/STORAGE1/data}/media/movies:/data/movies"
+      - "${DATA_ROOT:-/media/artur/STORAGE1/data}/media/series:/data/series"
+    tmpfs: ["/config/cache/transcodes:size=${JELLYFIN_TRANSCODE_TMPFS_SIZE:-8g},uid=1000,gid=1000,mode=1770"]
+    networks: [proxy, media]
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://127.0.0.1:8096/health"]
+      start_period: 30s
+      timeout: 5s
+      interval: 30s
+      retries: 5
+    restart: unless-stopped
+
+  sonarr:
+    image: lscr.io/linuxserver/sonarr@sha256:02bc962946fef994e67a38152446df25c10a52f8583aefeeb6467f9dd44cab99
+    environment: {PUID: "1000", PGID: "1000", TZ: "${TZ:-Europe/Amsterdam}"}
+    volumes:
+      - "${DATA_ROOT:-/media/artur/STORAGE1/data}/config/sonarr:/config"
+      - "${DATA_ROOT:-/media/artur/STORAGE1/data}:/data"
+    networks: [proxy, media]
+    healthcheck: {test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:8989/ping"], start_period: 30s, timeout: 5s, interval: 30s, retries: 5}
+    restart: unless-stopped
+
+  radarr:
+    image: lscr.io/linuxserver/radarr@sha256:7b45af3b660f5ff5f7d6d625bfa99960cb9265e902f1bef136486f6d2be73ee9
+    environment: {PUID: "1000", PGID: "1000", TZ: "${TZ:-Europe/Amsterdam}"}
+    volumes:
+      - "${DATA_ROOT:-/media/artur/STORAGE1/data}/config/radarr:/config"
+      - "${DATA_ROOT:-/media/artur/STORAGE1/data}:/data"
+    networks: [proxy, media]
+    healthcheck: {test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:7878/ping"], start_period: 30s, timeout: 5s, interval: 30s, retries: 5}
+    restart: unless-stopped
+
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr@sha256:a46d0ce0a8236bc4e065fe7c91a55d026c9d849620c5845250519b977d8857f3
+    environment: {PUID: "1000", PGID: "1000", TZ: "${TZ:-Europe/Amsterdam}"}
+    volumes: ["${DATA_ROOT:-/media/artur/STORAGE1/data}/config/prowlarr:/config"]
+    networks: [proxy, media]
+    healthcheck: {test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:9696/ping"], start_period: 30s, timeout: 5s, interval: 30s, retries: 5}
+    restart: unless-stopped
+
+  bazarr:
+    image: lscr.io/linuxserver/bazarr@sha256:4b5e510042bf471c8bafab89cada9774fba2fb25f16ec64235151cacbe847c10
+    environment: {PUID: "1000", PGID: "1000", TZ: "${TZ:-Europe/Amsterdam}"}
+    volumes:
+      - "${DATA_ROOT:-/media/artur/STORAGE1/data}/config/bazarr:/config"
+      - "${DATA_ROOT:-/media/artur/STORAGE1/data}/media/movies:/data/movies"
+      - "${DATA_ROOT:-/media/artur/STORAGE1/data}/media/series:/data/series"
+    networks: [proxy, media]
+    healthcheck: {test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:6767/api/system/status"], start_period: 30s, timeout: 5s, interval: 30s, retries: 5}
+    restart: unless-stopped
+
+  seerr:
+    image: ghcr.io/seerr-team/seerr@sha256:c92d2dc117f62185e7bcb88cd56efd374ea79210eaf433275449e8d5988eb5a8
+    init: true
+    user: "1000:1000"
+    environment: {PUID: "1000", PGID: "1000", LOG_LEVEL: "info", PORT: "5055", TZ: "${TZ:-Europe/Amsterdam}"}
+    volumes: ["${DATA_ROOT:-/media/artur/STORAGE1/data}/config/seerr:/app/config"]
+    networks: [proxy, media]
+    healthcheck: {test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:5055/api/v1/settings/public || exit 1"], start_period: 20s, timeout: 3s, interval: 15s, retries: 3}
+    restart: unless-stopped
+
+  seerr-nginx:
+    image: nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
+    volumes: ["../../nginx-seerr.conf:/etc/nginx/conf.d/default.conf:ro"]
+    networks: [proxy, media]
+    depends_on: {seerr: {condition: service_healthy}}
+    healthcheck: {test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1/seerr/api/v1/settings/public"], start_period: 5s, timeout: 3s, interval: 30s, retries: 3}
+    restart: unless-stopped
+
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent@sha256:1fc3067c4e684a4139be2e17915a63e9355ccba91c954a330d33fcb033bf7e71
+    environment: {PUID: "1000", PGID: "1000", TZ: "${TZ:-Europe/Amsterdam}", WEBUI_PORT: "8080"}
+    volumes:
+      - "${DATA_ROOT:-/media/artur/STORAGE1/data}/config/qbittorrent:/config"
+      - "${DATA_ROOT:-/media/artur/STORAGE1/data}:/data"
+    ports: ["6881:6881", "6881:6881/udp"]
+    networks: [proxy, media]
+    healthcheck: {test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:8080/"], start_period: 30s, timeout: 5s, interval: 30s, retries: 5}
+    restart: unless-stopped

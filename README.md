@@ -1,6 +1,22 @@
 # Local Home Media Stack
 
-Local Docker Compose stack with Jellyfin, Sonarr, Radarr, Prowlarr, Bazarr, Seerr, qBittorrent, Pi-hole, Caddy, an IP-based homepage, and optional Cloudflare Tunnel remote access.
+Local Docker Compose stack with Jellyfin, Sonarr, Radarr, Prowlarr, Bazarr, Seerr, qBittorrent, Pi-hole, Caddy, an IP-based homepage with service health and storage capacity, and optional Cloudflare Tunnel remote access.
+
+## New deployment layout
+
+The repository now also contains an additive deployment layout under compose/.
+qBittorrent remains part of the media stack, alongside Jellyfin, Sonarr,
+Radarr, Prowlarr, Bazarr, and Seerr. Edge routing and Pi-hole are separate
+Compose projects connected through a shared proxy network.
+
+The archived legacy deployment is legacy/docker-compose.legacy.yml and remains
+the known-good rollback deployment.
+Nothing is migrated or removed automatically. Validate the new layout with:
+
+    ./scripts/compose-new.sh config
+
+See docs/NEW-DEPLOYMENT.md for the staged migration and new-server
+provisioning procedure.
 
 ## Start or Rebuild
 
@@ -9,7 +25,7 @@ cd /home/artur/workspace/jellyfin
 cp .env.example .env
 chmod 600 .env
 # Edit .env before first run and replace every secret placeholder.
-./setup-and-start.sh
+make up
 ```
 
 The script:
@@ -17,11 +33,10 @@ The script:
 - installs Docker and Docker Compose if needed
 - creates the `/data` directory structure
 - starts all containers
-- serves a homepage at `http://SERVER_IP`
+- serves a homepage at `http://SERVER_IP` with live service health and media-storage capacity
 - starts Cloudflare Tunnel when `CLOUDFLARE_TUNNEL_TOKEN` is set
 - configures Pi-hole local DNS records for optional `.home` names
 - configures `/etc/hosts` on the server for optional `.home` names
-- starts Statping-ng at `/uptime` for service, DNS, and external-access monitors
 
 `.env` contains credentials and must remain local. Keep it owned by the account
 that runs the stack and use mode `600` (`chmod 600 .env`). Do not commit it or
@@ -39,7 +54,7 @@ rotate them through their respective dashboards if exposed.
 Homepage:
 
 ```text
-http://192.168.2.20
+http://192.168.178.231
 ```
 
 The homepage uses the host you opened it with and links to each service through its path. For example, Jellyfin is available at `/jellyfin/` and Sonarr at `/sonarr/`.
@@ -47,11 +62,11 @@ The homepage uses the host you opened it with and links to each service through 
 Direct ports:
 
 ```text
-DNS: 192.168.2.20:53 (Pi-hole)
-Torrent peer traffic: 192.168.2.20:6881 TCP/UDP (qBittorrent, optional)
+DNS: 192.168.178.231:53 (Pi-hole)
+Torrent peer traffic: 192.168.178.231:6881 TCP/UDP (qBittorrent, optional)
 ```
 
-The web applications are intentionally not published on separate host ports. Use the Caddy homepage, the local `.home` hostnames, or the authenticated Cloudflare hostname. The Cloudflare Tunnel connects to Caddy at `http://caddy:80`.
+The web applications are intentionally not published on separate host ports. Use the Caddy homepage, the local `.home` hostnames, or the Cloudflare hostname. The Cloudflare Tunnel connects to Caddy at `http://caddy:80`.
 
 ## Downloads, hardlinks, and atomic imports
 
@@ -150,7 +165,7 @@ the real token to `.env.example` or version control.
 3. Start or rebuild:
 
 ```bash
-./setup-and-start.sh
+make up
 ```
 
 After the `cloudflared` container starts, open the hostname configured for the tunnel, for example `https://home.areslab.com.br`. The dashboard links use paths on that hostname.
@@ -158,31 +173,56 @@ After the `cloudflared` container starts, open the hostname configured for the t
 ## Useful Commands
 
 ```bash
-sudo docker compose ps
-sudo docker compose logs --tail=100
-sudo docker compose restart caddy
-sudo docker compose --profile cloudflare logs --tail=100 cloudflared
+make status
+make logs
+docker compose --env-file .env -f compose/edge/compose.yaml restart caddy
+docker compose --env-file .env -f compose/edge/compose.yaml --profile cloudflare logs --tail=100 cloudflared
 sudo docker logs qbittorrent | grep -i password
 ```
 
-## Monitoring and notifications
+## Monitoring
 
-Statping-ng is included in the Compose stack and appears on the homepage at
-`http://SERVER_IP/uptime` on the LAN and
-`https://home.areslab.com.br/uptime` through the existing Cloudflare Tunnel.
+The homepage at `/` is the status page. Each service card has a health dot that
+is refreshed every 30 seconds in the browser. The checks go through Caddy on the
+same origin, so no separate monitoring service or API is needed:
 
-```bash
-curl -I http://SERVER_IP/uptime
+| Service | Health endpoint |
+| --- | --- |
+| Jellyfin | `/jellyfin/health` |
+| Seerr | `/seerr/api/v1/settings/public` |
+| Sonarr | `/sonarr/ping` |
+| Radarr | `/radarr/ping` |
+| Prowlarr | `/prowlarr/ping` |
+| Bazarr | `/bazarr/` |
+| qBittorrent | `/qbittorrent/` |
+| Pi-hole | `/pihole/admin/login` |
+| Home Assistant | `/ha/manifest.json` |
+
+Home Assistant is normally reached through its own hostname. Caddy proxies only
+`/ha/manifest.json` back to Home Assistant so the homepage can check it without
+a cross-origin request; other `/ha/*` links still redirect to
+`https://ha.areslab.com.br/`.
+
+`monitor-host.sh` writes the media-storage snapshot to
+`homepage/storage.json` on every run. The homepage reads it every minute and
+shows free/total GiB, used percentage, inode usage, and a capacity bar. The bar
+turns amber at `STORAGE_WARN_PERCENT` (default 80) and red at
+`STORAGE_CRITICAL_PERCENT` (default 90).
+
+The snapshot is refreshed every 5 minutes by a user crontab entry, so no root
+access is needed:
+
+```cron
+*/5 * * * * MONITOR_STATE_DIR=/home/artur/.local/state/home-media-monitor /home/artur/workspace/jellyfin/monitor-host.sh --storage-only >/dev/null 2>&1
 ```
 
-Create Statping-ng monitors for the Caddy routes, Pi-hole DNS, and the
-Cloudflare hostname. Configure its notification provider and send a test
-notification. Docker health, storage, SMART, temperature, UPS, and backup
-freshness remain covered by `monitor-host.sh`.
+`--storage-only` writes `storage.json` and exits before the alert checks, which
+use root-owned state. To change the schedule, run `crontab -e`.
 
-The host monitor checks the storage mount, free space, inode usage, configured
+The full host monitor also checks the storage mount, inode usage, configured
 SMART device, temperatures, optional NUT UPS, container health, Cloudflare
-Tunnel, and backup age every 15 minutes. Install its configuration and timer:
+Tunnel, and backup age every 15 minutes. It needs root for `/var/lib`, so it
+runs from the systemd timer instead:
 
 ```bash
 sudo install -o root -g root -m 600 monitor.env.example /etc/home-media/monitor.env
@@ -194,7 +234,8 @@ sudo systemctl enable --now home-media-monitor.timer
 systemctl status home-media-monitor.timer
 ```
 
-Set `NTFY_URL` to a private ntfy topic (and `NTFY_TOKEN` when required).
+Set `NTFY_URL` to a private ntfy topic (and `NTFY_TOKEN` when required) in
+`/etc/home-media/monitor.env`.
 Alerts are deduplicated until the condition changes, and a recovery notice is
 sent when checks return to normal. The monitor needs `smartmontools` and
 `lm-sensors` for disk/temperature checks; install them with
@@ -203,18 +244,18 @@ NUT on the host, verify `upsc UPS_NAME@localhost`, then set `UPS_NAME`.
 
 For storage replacement, stop Compose, replace the disk, recreate the mount at
 `/media/artur/STORAGE1`, restore `/data/config` from Restic, and run
-`./setup-and-start.sh`. Verify SMART health and a Restic restore before deleting
+`make up`. Verify SMART health and a Restic restore before deleting
 the failed disk.
 
 Check service readiness with:
 
 ```bash
-sudo docker compose ps
+make status
 ```
 
-All service images are pinned by digest in `docker-compose.yml`. To upgrade an
+All service images are pinned by digest in the Compose files under compose/. To upgrade an
 image, choose and test a new version, update both its digest and adjacent
-version comment, then run `docker compose config --quiet` before deploying.
+version comment, then run `make validate` before deploying.
 
 ## Encrypted Backups
 
@@ -266,8 +307,8 @@ Because the backup service runs as root to read all container-owned configuratio
 Preserves `/media/artur/STORAGE1/data/config`, media, and downloads.
 
 ```bash
-sudo docker compose down
-./setup-and-start.sh
+make down
+make up
 ```
 
 ## Full Reset
@@ -275,7 +316,7 @@ sudo docker compose down
 Deletes app config, Pi-hole DNS records, downloads, and media.
 
 ```bash
-sudo docker compose down
+make down
 sudo rm -rf /media/artur/STORAGE1/data/config /media/artur/STORAGE1/data/downloads /media/artur/STORAGE1/data/media
-./setup-and-start.sh
+make up
 ```

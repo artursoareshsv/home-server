@@ -95,26 +95,15 @@ prepare_directories() {
     "${DATA_ROOT}/config/qbittorrent" \
     "${DATA_ROOT}/config/caddy/data" \
     "${DATA_ROOT}/config/caddy/config" \
-    "${DATA_ROOT}/config/pihole/etc-pihole" \
-    "${DATA_ROOT}/config/statping"
+    "${DATA_ROOT}/config/pihole/etc-pihole"
 
   sudo chown -R 1000:1000 "${DATA_ROOT}/config"
   sudo chmod -R 775 "${DATA_ROOT}/config"
 }
 
 start_stack() {
-  local compose_cmd=(docker compose)
-
-  if [[ -n "${CLOUDFLARE_TUNNEL_TOKEN:-}" ]]; then
-    compose_cmd+=(--profile cloudflare)
-    echo "Cloudflare Tunnel token found; starting the Cloudflare profile."
-  else
-    echo "CLOUDFLARE_TUNNEL_TOKEN is empty; starting without Cloudflare Tunnel."
-  fi
-
   cd "${PROJECT_DIR}"
-  "${compose_cmd[@]}" pull
-  "${compose_cmd[@]}" up -d
+  make up
 }
 
 configure_pihole_dns_records() {
@@ -147,7 +136,8 @@ configure_pihole_dns_records() {
     seerr.home \
     overseerr.home \
     qbittorrent.home \
-    pihole.home; do
+    pihole.home \
+    homeassistant.home; do
     curl -sS -X PUT \
       -H "X-FTL-SID: ${sid}" \
       -H "X-FTL-CSRF: ${csrf}" \
@@ -178,7 +168,8 @@ configure_etc_hosts() {
     seerr.home \
     overseerr.home \
     qbittorrent.home \
-    pihole.home; do
+    pihole.home \
+    homeassistant.home; do
     echo "${SERVER_IP} ${host}" >>"${tmp_file}"
   done
 
@@ -196,7 +187,7 @@ print_urls() {
   echo ""
   echo "Setup finished."
   echo ""
-  echo "Dashboard:"
+  echo "Homepage:"
   echo "http://${SERVER_IP}"
   echo ""
   echo "Direct LAN links:"
