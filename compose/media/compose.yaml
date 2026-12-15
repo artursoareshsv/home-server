@@ -93,3 +93,28 @@ services:
     networks: [proxy, media]
     healthcheck: {test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:8080/"], start_period: 30s, timeout: 5s, interval: 30s, retries: 5}
     restart: unless-stopped
+
+  qbit-compat:
+    image: nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
+    volumes:
+      - ./qbit-compat.conf:/etc/nginx/conf.d/default.conf:ro
+    networks: [media]
+    depends_on: {qbittorrent: {condition: service_healthy}}
+    healthcheck: {test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:8080/healthz"], start_period: 5s, timeout: 3s, interval: 30s, retries: 3}
+    restart: unless-stopped
+
+  cleanuparr:
+    image: ghcr.io/cleanuparr/cleanuparr@sha256:cdfeff21366be8a1018b90af9e98467f555ace2b738a5a50961546bdf673c1f5
+    environment:
+      PORT: "11011"
+      BASE_PATH: "/cleanuparr"
+      PUID: "1000"
+      PGID: "1000"
+      UMASK: "022"
+      TZ: "Europe/Amsterdam"
+    volumes:
+      - "/media/artur/STORAGE1/data/config/cleanuparr:/config"
+      - "/media/artur/STORAGE1/data/downloads:/data/downloads"
+    networks: [proxy, media]
+    healthcheck: {test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:11011/cleanuparr/health"], start_period: 30s, timeout: 5s, interval: 30s, retries: 5}
+    restart: unless-stopped

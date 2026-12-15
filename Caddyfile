@@ -117,6 +117,15 @@ http://homeassistant.home {
 		reverse_proxy qbittorrent:8080
 	}
 
+	handle /cleanuparr {
+		redir /cleanuparr /cleanuparr/ 302
+	}
+	handle /cleanuparr/* {
+		reverse_proxy cleanuparr:11011 {
+			header_up X-Forwarded-Proto https
+		}
+	}
+
 	handle /pihole {
 		redir /pihole /pihole/admin
 	}
