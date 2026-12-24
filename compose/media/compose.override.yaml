@@ -1,0 +1,5 @@
+services:
+  tankarr:
+    volumes:
+      - "${DATA_ROOT:-/media/artur/STORAGE/data}/config/tankarr/patches/suwayomi.py:/usr/local/lib/python3.14/site-packages/tankarr/providers/suwayomi.py:ro"
+      - "${DATA_ROOT:-/media/artur/STORAGE/data}/config/tankarr/patches/page_quality.py:/usr/local/lib/python3.14/site-packages/tankarr/page_quality.py:ro"

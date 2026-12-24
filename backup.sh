@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DATA_ROOT="${DATA_ROOT:-/media/artur/STORAGE1/data}"
+DATA_ROOT="${DATA_ROOT:-/media/artur/STORAGE/data}"
 BACKUP_ENV_FILE="${BACKUP_ENV_FILE:-/etc/home-media/backup.env}"
 
 if [[ -f "${BACKUP_ENV_FILE}" ]]; then
@@ -44,7 +44,7 @@ paths=(
   "${PROJECT_DIR}/legacy/docker-compose.legacy.yml"
   "${PROJECT_DIR}/Caddyfile"
   "${PROJECT_DIR}/nginx-seerr.conf"
-  "${PROJECT_DIR}/scripts/compose-new.sh"
+  "${PROJECT_DIR}/scripts"
   "${PROJECT_DIR}/setup-and-start.sh"
 )
 

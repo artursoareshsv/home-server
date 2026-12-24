@@ -1,0 +1,96 @@
+# Home Assistant core configuration.
+#
+# This file is copied to
+#   /media/artur/STORAGE/data/config/homeassistant/configuration.yaml
+# on the first run. Edit the copy in the data directory afterwards; the
+# container reads that path, not this seed file.
+
+default_config:
+
+homeassistant:
+  name: Home
+  time_zone: Europe/Amsterdam
+  unit_system: metric
+  # Direct LAN URL used by the mobile app and local links.
+  internal_url: http://192.168.178.231:8123
+  # Public URL served through the existing Cloudflare Tunnel.
+  # Change this if you pick a different public hostname.
+  external_url: https://ha.areslab.com.br
+
+# HTTP settings (ports, TLS, forwarded headers, trusted proxies) are managed
+# in the UI under Settings > System > Network. Since Home Assistant 2026.11,
+# YAML HTTP configuration is migrated to .storage/http and then ignored, and
+# an http: block here only raises a repair warning.
+
+# Keep the recorder database bounded.
+recorder:
+  purge_keep_days: 14
+  commit_interval: 30
+
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml
+
+# Pressupõe as três válvulas da sala emparelhadas por HomeKit (climate.aquecimento_sala_*).
+template:
+  - climate:
+      - name: Aquecimento da Sala
+        unique_id: aquecimento_sala_grupo
+        default_entity_id: climate.aquecimento_sala
+        icon: mdi:home-thermometer
+        min_temperature: 5
+        max_temperature: 25
+        target_temperature_step: 0.5
+
+        hvac_modes: "off,heat"
+        hvac_mode: >-
+          {% set valves = expand('climate.aquecimento_sala_1',
+                                 'climate.aquecimento_sala_2',
+                                 'climate.aquecimento_sala_3') %}
+          {{ 'heat' if valves | selectattr('state', 'eq', 'heat') | list | count > 0 else 'off' }}
+        hvac_action: >-
+          {% set valves = expand('climate.aquecimento_sala_1',
+                                 'climate.aquecimento_sala_2',
+                                 'climate.aquecimento_sala_3') %}
+          {% if valves | selectattr('state', 'eq', 'heat') | list | count == 0 %}off
+          {% elif valves | selectattr('attributes.hvac_action', 'eq', 'heating') | list | count > 0 %}heating
+          {% else %}idle{% endif %}
+        availability: >-
+          {{ expand('climate.aquecimento_sala_1',
+                    'climate.aquecimento_sala_2',
+                    'climate.aquecimento_sala_3')
+             | rejectattr('state', 'in', ['unavailable', 'unknown'])
+             | list | count > 0 }}
+        current_temperature: >-
+          {% set temps = expand('climate.aquecimento_sala_1',
+                                'climate.aquecimento_sala_2',
+                                'climate.aquecimento_sala_3')
+                         | map(attribute='attributes.current_temperature')
+                         | select('is_number') | map('float') | list %}
+          {{ (temps | sum / (temps | count)) | round(1) if temps else none }}
+        target_temperature: >-
+          {% set targets = expand('climate.aquecimento_sala_1',
+                                  'climate.aquecimento_sala_2',
+                                  'climate.aquecimento_sala_3')
+                           | map(attribute='attributes.temperature')
+                           | select('is_number') | map('float') | list %}
+          {{ (targets | sum / (targets | count)) | round(1) if targets else none }}
+
+        set_hvac_mode:
+          - action: climate.set_hvac_mode
+            target:
+              entity_id:
+                - climate.aquecimento_sala_1
+                - climate.aquecimento_sala_2
+                - climate.aquecimento_sala_3
+            data:
+              hvac_mode: "{{ hvac_mode }}"
+        set_temperature:
+          - action: climate.set_temperature
+            target:
+              entity_id:
+                - climate.aquecimento_sala_1
+                - climate.aquecimento_sala_2
+                - climate.aquecimento_sala_3
+            data:
+              temperature: "{{ temperature }}"

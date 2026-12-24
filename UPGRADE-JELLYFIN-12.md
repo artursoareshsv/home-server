@@ -29,10 +29,10 @@ Checked on 2026-11-25 against the running containers and files on disk:
 |---|---|
 | Jellyfin version | `10.11.11` (`/System/Info/Public`) |
 | Image | `lscr.io/linuxserver/jellyfin@sha256:c123ef2f82195e377d8ca3df275f13f9dfa5c6e61b195958662b42b5e54362ab` (`10.11.11ubu2404-ls36`, Ubuntu 24.04 base) |
-| Config dir | `/media/artur/STORAGE1/data/config/jellyfin` → `/config` |
+| Config dir | `/media/artur/STORAGE/data/config/jellyfin` → `/config` |
 | Database | `/config/data/data/jellyfin.db`, 11 MB, SQLite + WAL |
 | Library size | 2,815 items; metadata 625 MB; cache 74 MB |
-| Free space | 257 GB on `/media/artur/STORAGE1` |
+| Free space | 257 GB on `/media/artur/STORAGE` |
 | Base URL | `/jellyfin` (`network.xml`), HTTP 8096 internal, published only through Caddy |
 | Hardware transcoding | VAAPI, `/dev/dri/renderD128`, HW encoding on, tonemapping on (`bt2390`, VPP on) |
 | Transcode tmpfs | 8 GB at `/config/cache/transcodes` — confirmed in use |
@@ -114,15 +114,15 @@ Do all of this while 10.11.11 is still running.
       Verified today: safe.
 - [ ] Confirm no third-party plugins:
       ```bash
-      find /media/artur/STORAGE1/data/config/jellyfin/data/plugins -maxdepth 1 -mindepth 1
+      find /media/artur/STORAGE/data/config/jellyfin/data/plugins -maxdepth 1 -mindepth 1
       ```
       Expected: only `configurations/` and `.jellyfin-plugin`.
 - [ ] Save copies of `encoding.xml`, `network.xml`, `system.xml`, and the current compose file:
       ```bash
-      D=/media/artur/STORAGE1/data/config/jellyfin
-      mkdir -p /media/artur/STORAGE1/backups/pre-jf12
-      cp -a "$D"/{encoding,network,system}.xml /media/artur/STORAGE1/backups/pre-jf12/
-      cp -a docker-compose.yml /media/artur/STORAGE1/backups/pre-jf12/
+      D=/media/artur/STORAGE/data/config/jellyfin
+      mkdir -p /media/artur/STORAGE/backups/pre-jf12
+      cp -a "$D"/{encoding,network,system}.xml /media/artur/STORAGE/backups/pre-jf12/
+      cp -a docker-compose.yml /media/artur/STORAGE/backups/pre-jf12/
       ```
 - [ ] Pull the new image **before** stopping anything:
       ```bash
@@ -159,12 +159,12 @@ sudo bash -c 'set -a; . /etc/home-media/backup.env; set +a; restic snapshots --t
 ### 6.2 Cold file-level copy (secondary, independent of restic)
 
 ```bash
-mkdir -p /media/artur/STORAGE1/backups
+mkdir -p /media/artur/STORAGE/backups
 docker compose stop
 sudo tar --numeric-owner -cpzf \
-  "/media/artur/STORAGE1/backups/jellyfin-pre12-$(date +%F-%H%M).tgz" \
-  -C /media/artur/STORAGE1/data/config jellyfin
-sudo tar -tzf /media/artur/STORAGE1/backups/jellyfin-pre12-*.tgz | head   # verify readable
+  "/media/artur/STORAGE/backups/jellyfin-pre12-$(date +%F-%H%M).tgz" \
+  -C /media/artur/STORAGE/data/config jellyfin
+sudo tar -tzf /media/artur/STORAGE/backups/jellyfin-pre12-*.tgz | head   # verify readable
 ```
 
 Keep this copy until 12.4 has run cleanly for at least a week.
@@ -178,11 +178,11 @@ docker compose stop jellyfin
 # restore only the Jellyfin config tree from restic
 sudo bash -c 'set -a; . /etc/home-media/backup.env; set +a; \
   restic restore latest --target / \
-  --include /media/artur/STORAGE1/data/config/jellyfin'
+  --include /media/artur/STORAGE/data/config/jellyfin'
 
 # or from the cold tar:
-# sudo tar --numeric-owner -xpzf /media/artur/STORAGE1/backups/jellyfin-pre12-*.tgz \
-#   -C /media/artur/STORAGE1/data/config
+# sudo tar --numeric-owner -xpzf /media/artur/STORAGE/backups/jellyfin-pre12-*.tgz \
+#   -C /media/artur/STORAGE/data/config
 
 # revert the image line to the 10.11.11 digest
 #   sha256:c123ef2f82195e377d8ca3df275f13f9dfa5c6e61b195958662b42b5e54362ab
@@ -370,7 +370,7 @@ Notes:
 
 - The s6 `WebRootPath ... was not found` warning is harmless; the real web root is `/usr/share/jellyfin/web` and the client serves 200.
 - The required full library scan has **not** been started yet; it should run after the plugin restart so it is not interrupted.
-- Rollback command if needed: stop `jellyfin`, restore the cold tar (or the 03:33 restic snapshot) over `/media/artur/STORAGE1/data/config/jellyfin`, revert the compose image pin to `sha256:c123ef2f82195e377d8ca3df275f13f9dfa5c6e61b195958662b42b5e54362ab`, start.
+- Rollback command if needed: stop `jellyfin`, restore the cold tar (or the 03:33 restic snapshot) over `/media/artur/STORAGE/data/config/jellyfin`, revert the compose image pin to `sha256:c123ef2f82195e377d8ca3df275f13f9dfa5c6e61b195958662b42b5e54362ab`, start.
 
 ---
 

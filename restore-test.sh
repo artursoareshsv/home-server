@@ -33,10 +33,14 @@ restic restore latest \
   --target "${restore_root}"
 
 expected=(
-  "${restore_root}/media/artur/STORAGE1/data/config"
-  "${restore_root}${PROJECT_DIR}/docker-compose.yml"
+  "${restore_root}/media/artur/STORAGE/data/config"
+  "${restore_root}${PROJECT_DIR}/compose/dns/compose.yaml"
+  "${restore_root}${PROJECT_DIR}/compose/media/compose.yaml"
+  "${restore_root}${PROJECT_DIR}/compose/edge/compose.yaml"
+  "${restore_root}${PROJECT_DIR}/compose/assistant/compose.yaml"
+  "${restore_root}${PROJECT_DIR}/compose/runner/compose.yaml"
   "${restore_root}${PROJECT_DIR}/Caddyfile"
-  "${restore_root}${PROJECT_DIR}/nginx-seerr.conf"
+  "${restore_root}${PROJECT_DIR}/scripts/setup-home-assistant.sh"
   "${restore_root}${PROJECT_DIR}/setup-and-start.sh"
 )
 

@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DATA_ROOT="${DATA_ROOT:-/media/artur/STORAGE1/data}"
+DATA_ROOT="${DATA_ROOT:-/media/artur/STORAGE/data}"
 STORAGE_MOUNT="${STORAGE_MOUNT:-${DATA_ROOT%/data}}"
 MONITOR_ENV_FILE="${MONITOR_ENV_FILE:-/etc/home-media/monitor.env}"
 STATE_DIR="${MONITOR_STATE_DIR:-/var/lib/home-media-monitor}"
@@ -128,10 +128,13 @@ if [[ -n "${UPS_NAME}" ]]; then
 fi
 
 if command -v docker >/dev/null 2>&1 && [[ -f "${PROJECT_DIR}/Makefile" ]]; then
-  compose_files=(
-    "${PROJECT_DIR}/compose/dns/compose.yaml"
-    "${PROJECT_DIR}/compose/media/compose.yaml"
-    "${PROJECT_DIR}/compose/edge/compose.yaml"
+  # The runner is intentionally omitted: EPHEMERAL=true exits after each job
+  # and Compose restarts a fresh container, so an exited state is normal there.
+  compose_specs=(
+    "${PROJECT_DIR}/.env|${PROJECT_DIR}/compose/dns/compose.yaml"
+    "${PROJECT_DIR}/.env|${PROJECT_DIR}/compose/media/compose.yaml"
+    "${PROJECT_DIR}/.env|${PROJECT_DIR}/compose/edge/compose.yaml"
+    "${PROJECT_DIR}/compose/assistant/.env|${PROJECT_DIR}/compose/assistant/compose.yaml"
   )
   while IFS= read -r container; do
     [[ -z "${container}" ]] && continue
@@ -140,21 +143,12 @@ if command -v docker >/dev/null 2>&1 && [[ -f "${PROJECT_DIR}/Makefile" ]]; then
       add_issue "container is not healthy: ${inspect#/}"
     fi
   done < <(
-    for compose_file in "${compose_files[@]}"; do
-      docker compose --env-file "${PROJECT_DIR}/.env" -f "${compose_file}" ps -aq 2>/dev/null || true
+    for spec in "${compose_specs[@]}"; do
+      env_file="${spec%%|*}"
+      compose_file="${spec#*|}"
+      docker compose --env-file "${env_file}" -f "${compose_file}" ps -aq 2>/dev/null || true
     done | sort -u
   )
-fi
-
-# The Home Assistant stack is a separate Compose project.
-if command -v docker >/dev/null 2>&1; then
-  for container in homeassistant mosquitto; do
-    inspect="$(docker inspect --format '{{.Name}} {{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "${container}" 2>/dev/null || true)"
-    [[ -z "${inspect}" ]] && continue
-    if [[ "${inspect}" == *" unhealthy"* || "${inspect}" == *" exited"* || "${inspect}" == *" dead"* ]]; then
-      add_issue "container is not healthy: ${inspect#/}"
-    fi
-  done
 fi
 
 backup_stamp="${BACKUP_SUCCESS_FILE:-${STATE_DIR}/backup.success}"

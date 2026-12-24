@@ -1,0 +1,230 @@
+- id: '1794842483529'
+  alias: Ligar entrada quando abrir a porta da frente
+  description: ''
+  triggers:
+  - trigger: door.opened
+    target:
+      entity_id: binary_sensor.central_front_door_sensor_door
+    options:
+      behavior: each
+      for: 00:00:00
+  conditions: []
+  actions:
+  - action: light.turn_on
+    metadata: {}
+    target:
+      device_id: 63f7ed99384eadd8203d800461da078e
+    data:
+      brightness_pct: 5
+  mode: single
+- id: tado_refresh_2h
+  alias: Tado – atualizar nuvem (2 h)
+  description: Atualiza agua quente, tempo e presenca sem esgotar a quota diaria (1000
+    chamadas) da API Tado. Corre a cada 2 h e repete de hora a hora enquanto a agua
+    quente estiver indisponivel. O aquecimento e local (HomeKit).
+  triggers:
+  - trigger: time_pattern
+    minutes: 10
+  conditions:
+  - condition: template
+    value_template: '{{ now().hour % 2 == 0 or states(''water_heater.hot_water_hot_water'')
+      in [''unavailable'', ''unknown''] }}'
+  actions:
+  - action: homeassistant.update_entity
+    target:
+      entity_id:
+      - water_heater.hot_water_hot_water
+  mode: single
+  max_exceeded: silent
+- id: hall_night_light_on
+  alias: Corredor – luz noturna ao detetar movimento
+  description: Liga a luz da escada a 15% quando há movimento e está escuro.
+  triggers:
+  - trigger: state
+    entity_id: binary_sensor.hall_hallway_motion
+    to: 'on'
+  conditions:
+  - condition: state
+    entity_id: sun.sun
+    state: below_horizon
+  - condition: state
+    entity_id: light.escada
+    state: 'off'
+  actions:
+  - action: light.turn_on
+    target:
+      entity_id: light.escada
+    data:
+      brightness_pct: 15
+  mode: single
+  max_exceeded: silent
+- id: hall_night_light_off
+  alias: Corredor – desligar luz noturna após 2 minutos
+  description: Desliga a luz da escada depois de 2 minutos sem movimento, mas só se
+    estiver no brilho noturno (até 60/255).
+  triggers:
+  - trigger: state
+    entity_id: binary_sensor.hall_hallway_motion
+    to: 'off'
+    for: 00:02:00
+  conditions:
+  - condition: numeric_state
+    entity_id: light.escada
+    attribute: brightness
+    below: 60
+  actions:
+  - action: light.turn_off
+    target:
+      entity_id: light.escada
+  mode: single
+  max_exceeded: silent
+- id: doorbell_ring_notification
+  alias: Campainha – notificar toque
+  description: Envia uma notificação para o iPhone quando alguém toca à campainha.
+  triggers:
+  - trigger: state
+    entity_id: event.central_doorbell_doorbell
+  conditions:
+  - condition: template
+    value_template: '{{ trigger.to_state.attributes.event_type == ''ring'' }}'
+  actions:
+  - action: notify.send_message
+    target:
+      entity_id: notify.arturs_iphone_17_pro
+    data:
+      title: Campainha
+      message: Alguém tocou à campainha.
+  mode: single
+  max_exceeded: silent
+- id: doorbell_person_notification
+  alias: Campainha – notificar pessoa detetada
+  description: Notifica quando a campainha deteta uma pessoa, com um intervalo mínimo
+    de 5 minutos entre avisos.
+  triggers:
+  - trigger: state
+    entity_id: event.central_doorbell_detection
+  conditions:
+  - condition: template
+    value_template: '{{ trigger.to_state.attributes.event_type == ''person'' }}'
+  actions:
+  - action: notify.send_message
+    target:
+      entity_id: notify.arturs_iphone_17_pro
+    data:
+      title: Campainha
+      message: Pessoa detetada à porta.
+  - delay: 00:05:00
+  mode: single
+  max_exceeded: silent
+- id: door_open_too_long
+  alias: Portas – avisar se ficarem abertas 5 minutos
+  description: Notifica quando a porta da frente ou do quintal fica aberta mais de
+    5 minutos.
+  triggers:
+  - trigger: state
+    entity_id:
+    - binary_sensor.central_front_door_sensor_door
+    - binary_sensor.central_backyard_door_sensor_door
+    to: 'on'
+    for: 00:05:00
+  conditions: []
+  actions:
+  - action: notify.send_message
+    target:
+      entity_id: notify.arturs_iphone_17_pro
+    data:
+      title: Porta aberta
+      message: '{{ trigger.to_state.name }} está aberta há mais de 5 minutos.'
+  mode: queued
+  max: 5
+- id: dishwasher_finished_notification
+  alias: Lava-louças – avisar quando terminar
+  description: Notifica quando o programa da máquina de lavar louça termina.
+  triggers:
+  - trigger: state
+    entity_id: sensor.kitchen_dishwasher_operation_state
+    to: finished
+  conditions: []
+  actions:
+  - action: notify.send_message
+    target:
+      entity_id: notify.arturs_iphone_17_pro
+    data:
+      title: Lava-louças
+      message: O programa terminou. Podes esvaziar.
+  mode: single
+  max_exceeded: silent
+- id: dishwasher_error_notification
+  alias: Lava-louças – avisar em caso de erro
+  description: Notifica quando a máquina de lavar louça reporta um erro.
+  triggers:
+  - trigger: state
+    entity_id: sensor.kitchen_dishwasher_operation_state
+    to: error
+  conditions: []
+  actions:
+  - action: notify.send_message
+    target:
+      entity_id: notify.arturs_iphone_17_pro
+    data:
+      title: Lava-louças
+      message: A máquina reportou um erro. Vê a app Home Connect.
+  mode: single
+  max_exceeded: silent
+- id: vacuum_error_notification
+  alias: Aspiradores – avisar em caso de erro
+  description: Notifica quando Jarvis ou Stuart entram em erro.
+  triggers:
+  - trigger: state
+    entity_id:
+    - vacuum.central_jarvis
+    - vacuum.dreame_de_382704493_mc1808
+    to: error
+  conditions: []
+  actions:
+  - action: notify.send_message
+    target:
+      entity_id: notify.arturs_iphone_17_pro
+    data:
+      title: Aspirador
+      message: '{{ trigger.to_state.name }} está com erro.'
+  mode: queued
+  max: 5
+- id: battery_low_notification
+  alias: Sensores – avisar bateria fraca
+  description: Notifica quando um sensor de porta ou de movimento fica com bateria
+    fraca.
+  triggers:
+  - trigger: state
+    entity_id:
+    - binary_sensor.central_front_door_battery_low
+    - binary_sensor.central_backyard_door_battery_low
+    - binary_sensor.hall_hallway_battery_low
+    to: 'on'
+  conditions: []
+  actions:
+  - action: notify.send_message
+    target:
+      entity_id: notify.arturs_iphone_17_pro
+    data:
+      title: Bateria fraca
+      message: '{{ trigger.to_state.name }}: bateria fraca.'
+  mode: queued
+  max: 5
+- id: alarm_triggered_notification
+  alias: Alarme – notificar disparo
+  description: Notifica quando o alarme da base Eufy dispara.
+  triggers:
+  - trigger: state
+    entity_id: alarm_control_panel.central_home_base
+    to: triggered
+  conditions: []
+  actions:
+  - action: notify.send_message
+    target:
+      entity_id: notify.arturs_iphone_17_pro
+    data:
+      title: Alarme disparado
+      message: O alarme da Base Eufy disparou.
+  mode: single
+  max_exceeded: silent

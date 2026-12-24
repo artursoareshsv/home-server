@@ -1,22 +1,31 @@
 # Local Home Media Stack
 
-Local Docker Compose stack with Jellyfin, Sonarr, Radarr, Prowlarr, Bazarr, Seerr, qBittorrent, Pi-hole, Caddy, an IP-based homepage with service health and storage capacity, and optional Cloudflare Tunnel remote access.
+Local Docker Compose stack with Jellyfin, Sonarr, Radarr, Prowlarr, Bazarr, Seerr, qBittorrent, Tankarr, Komga, Pi-hole, Caddy, an IP-based homepage with service health and storage capacity, and optional Cloudflare Tunnel remote access.
 
-## New deployment layout
+## Deployment layout
 
-The repository now also contains an additive deployment layout under compose/.
-qBittorrent remains part of the media stack, alongside Jellyfin, Sonarr,
-Radarr, Prowlarr, Bazarr, and Seerr. Edge routing and Pi-hole are separate
-Compose projects connected through a shared proxy network.
+The repository contains all server stacks under compose/:
 
-The archived legacy deployment is legacy/docker-compose.legacy.yml and remains
-the known-good rollback deployment.
-Nothing is migrated or removed automatically. Validate the new layout with:
+- `compose/dns/compose.yaml` — Pi-hole
+- `compose/media/compose.yaml` — Jellyfin, *arr apps, qBittorrent, Seerr, Cleanuparr, Tankarr, Komga, kindle-watcher
+- `compose/edge/compose.yaml` — Caddy and optional Cloudflare Tunnel
+- `compose/assistant/compose.yaml` — Home Assistant, Mosquitto, Matter server
+- `compose/runner/compose.yaml` — GitHub Actions runner
 
-    ./scripts/compose-new.sh config
+`make up` starts all five stacks and `make down` stops them all. The stacks
+remain separate Compose projects connected through the shared proxy network
+(Home Assistant and the runner use host networking as required). The archived
+legacy deployment is `legacy/docker-compose.legacy.yml` and remains the
+known-good rollback target only.
 
-See docs/NEW-DEPLOYMENT.md for the staged migration and new-server
-provisioning procedure.
+Validate the Compose files without starting anything:
+
+    make validate
+
+See docs/NEW-DEPLOYMENT.md for migration and new-server provisioning,
+docs/home-assistant/README.md for Home Assistant details,
+docs/github-runner.md for the runner, and tools/tuya-key-extractor/ for the
+LEDVANCE/Tuya helper scripts.
 
 ## Start or Rebuild
 
@@ -74,8 +83,8 @@ qBittorrent, Sonarr, and Radarr share the same container path: `/data`. The
 host layout is:
 
 ```text
-/media/artur/STORAGE1/data/downloads  -> /data/downloads
-/media/artur/STORAGE1/data/media       -> /data/media
+/media/artur/STORAGE/data/downloads  -> /data/downloads
+/media/artur/STORAGE/data/media       -> /data/media
 ```
 
 Sonarr and Radarr should use `/data/media/series` and `/data/media/movies` as
@@ -86,13 +95,39 @@ separate `/downloads` bind mount or use `/downloads` in a download client;
 separate container mounts can make imports cross a mount boundary and prevent
 hardlinks or atomic renames.
 
+## Kindle delivery
+
+The `kindle-watcher` service watches `/data/media/manga` for new CBZ files,
+converts them to fixed-layout EPUB with Kindle Comic Converter (KCC), and sends
+them through Gmail to the Kindle address configured in `.env`. Existing files
+are marked during the first start and are not sent automatically; only manga
+imported after initialization are delivered. The Gmail app password is stored
+only in the local, ignored `.env` file.
+
+KCC uses the `KPW5` device profile by default. The watcher enables KCC's
+high-quality mode (`--hq`) and avoids resampling page images, keeping source
+resolution for zooming and Kindle panel-view magnification; JPEG quality is set
+to 90 to limit recompression loss while staying under the Gmail attachment
+limit. Each page's main image dimensions and viewport are then fitted to the
+device resolution so pages fill the screen instead of rendering oversized or
+with margins. Set `KINDLE_PROFILE` in `.env` to match your Kindle (for example
+`K810` for Kindle 8/10 basic, `KPW6`, `K11`, `KCS`, `KS`, or `KS3`).
+The service image is built locally from `scripts/kindle-watcher.Dockerfile` on
+top of the LinuxServer Calibre image; rebuild it after changing the watcher or
+KCC version with `make up-media` or:
+
+```bash
+docker compose --env-file .env -f compose/media/compose.yaml build kindle-watcher
+docker compose --env-file .env -f compose/media/compose.yaml up -d kindle-watcher
+```
+
 For a completed import, verify the source and library file are on the same
 filesystem and inspect their inode/link count:
 
 ```bash
 stat -c 'device=%d inode=%i links=%h path=%n' \
-  /media/artur/STORAGE1/data/downloads/FILE \
-  /media/artur/STORAGE1/data/media/movies/MOVIE/FILE
+  /media/artur/STORAGE/data/downloads/FILE \
+  /media/artur/STORAGE/data/media/movies/MOVIE/FILE
 ```
 
 Hardlink imports have the same inode and `links` of at least `2`; an atomic
@@ -112,6 +147,8 @@ http://seerr.home
 http://overseerr.home
 http://qbittorrent.home
 http://pihole.home
+http://tankarr.home
+http://komga.home
 ```
 
 ## Jellyfin hardware transcoding
@@ -140,7 +177,7 @@ Run a repeatable VA-API smoke test against a local video file:
 
 ```bash
 ./verify-jellyfin-transcoding.sh \
-  "/media/artur/STORAGE1/data/media/movies/Movie/Movie.mkv"
+  "/media/artur/STORAGE/data/media/movies/Movie/Movie.mkv"
 ```
 
 For a real playback check, force a client to transcode to H.264, then inspect
@@ -177,6 +214,7 @@ make status
 make logs
 docker compose --env-file .env -f compose/edge/compose.yaml restart caddy
 docker compose --env-file .env -f compose/edge/compose.yaml --profile cloudflare logs --tail=100 cloudflared
+docker compose --env-file compose/assistant/.env -f compose/assistant/compose.yaml logs --tail=100 homeassistant
 sudo docker logs qbittorrent | grep -i password
 ```
 
@@ -243,7 +281,7 @@ sent when checks return to normal. The monitor needs `smartmontools` and
 NUT on the host, verify `upsc UPS_NAME@localhost`, then set `UPS_NAME`.
 
 For storage replacement, stop Compose, replace the disk, recreate the mount at
-`/media/artur/STORAGE1`, restore `/data/config` from Restic, and run
+`/media/artur/STORAGE`, restore `/data/config` from Restic, and run
 `make up`. Verify SMART health and a Restic restore before deleting
 the failed disk.
 
@@ -259,7 +297,7 @@ version comment, then run `make validate` before deploying.
 
 ## Encrypted Backups
 
-The repository includes a Restic backup workflow for application configuration and stack definitions. It does not back up media or downloads. Configure the Restic repository on a different disk, NAS, or off-site S3-compatible service; a repository on `STORAGE1` does not protect against failure of that disk.
+The repository includes a Restic backup workflow for application configuration and stack definitions. It does not back up media or downloads. Configure the Restic repository on a different disk, NAS, or off-site S3-compatible service; a repository on `STORAGE` does not protect against failure of that disk.
 
 Install and configure it:
 
@@ -304,7 +342,7 @@ Because the backup service runs as root to read all container-owned configuratio
 
 ## Reset Containers Only
 
-Preserves `/media/artur/STORAGE1/data/config`, media, and downloads.
+Preserves `/media/artur/STORAGE/data/config`, media, and downloads.
 
 ```bash
 make down
@@ -317,6 +355,6 @@ Deletes app config, Pi-hole DNS records, downloads, and media.
 
 ```bash
 make down
-sudo rm -rf /media/artur/STORAGE1/data/config /media/artur/STORAGE1/data/downloads /media/artur/STORAGE1/data/media
+sudo rm -rf /media/artur/STORAGE/data/config /media/artur/STORAGE/data/downloads /media/artur/STORAGE/data/media
 make up
 ```

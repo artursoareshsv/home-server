@@ -15,7 +15,7 @@ Last reviewed: 2026-11-06
 ## Current baseline
 
 - Docker Compose stack with Caddy, Jellyfin, Sonarr, Radarr, Prowlarr, Bazarr, Seerr, qBittorrent, Pi-hole, and optional Cloudflare Tunnel.
-- Media, downloads, and application configuration are stored under `/media/artur/STORAGE1/data`.
+- Media, downloads, and application configuration are stored under `/media/artur/STORAGE/data`.
 - Jellyfin has access to `/dev/dri/renderD128` for hardware transcoding.
 - Sonarr and Radarr use the shared `/data` path, which is a good foundation for hardlinks and atomic moves.
 - Compose configuration currently validates successfully.
@@ -67,7 +67,7 @@ Last reviewed: 2026-11-06
 - Priority: Critical
 - Files: `backup.sh`, `restore-test.sh`, `backup.env.example`, `systemd/home-media-backup.service`, `systemd/home-media-backup.timer`, `README.md`
 - Back up:
-  - `/media/artur/STORAGE1/data/config`
+  - `/media/artur/STORAGE/data/config`
   - `docker-compose.yml`
   - `Caddyfile`
   - `nginx-seerr.conf`
@@ -144,9 +144,9 @@ Last reviewed: 2026-11-06
 - Status: `TODO`
 - Priority: High
 - Files: `setup-and-start.sh`, system mount configuration
-- Finding: If `STORAGE1` is not mounted, Docker could create empty directories on the root filesystem and start services against the wrong location.
+- Finding: If `STORAGE` is not mounted, Docker could create empty directories on the root filesystem and start services against the wrong location.
 - Plan:
-  - Check that `/media/artur/STORAGE1` is a mounted filesystem before creating directories or starting Compose.
+  - Check that `/media/artur/STORAGE` is a mounted filesystem before creating directories or starting Compose.
   - Fail with a clear message if the mount is absent.
   - Configure a persistent `/etc/fstab` entry or systemd mount if appropriate.
 - Verification: test the script with the storage mount unavailable without starting containers.

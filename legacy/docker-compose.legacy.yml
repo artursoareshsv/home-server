@@ -15,8 +15,8 @@ services:
     volumes:
       - ../Caddyfile:/etc/caddy/Caddyfile:ro
       - ../homepage:/srv/homepage:ro
-      - /media/artur/STORAGE1/data/config/caddy/data:/data
-      - /media/artur/STORAGE1/data/config/caddy/config:/config
+      - /media/artur/STORAGE/data/config/caddy/data:/data
+      - /media/artur/STORAGE/data/config/caddy/config:/config
     ports:
       - "80:80/tcp"
     networks:
@@ -84,9 +84,9 @@ services:
     devices:
       - /dev/dri/renderD128:/dev/dri/renderD128
     volumes:
-      - /media/artur/STORAGE1/data/config/jellyfin:/config
-      - /media/artur/STORAGE1/data/media/movies:/data/movies
-      - /media/artur/STORAGE1/data/media/series:/data/series
+      - /media/artur/STORAGE/data/config/jellyfin:/config
+      - /media/artur/STORAGE/data/media/movies:/data/movies
+      - /media/artur/STORAGE/data/media/series:/data/series
     # Transcode segments are short-lived and benefit from SSD/RAM-backed I/O.
     # Mount the configured Jellyfin transcode directory directly.
     tmpfs:
@@ -110,8 +110,8 @@ services:
       PGID: "1000"
       TZ: "${TZ:-Europe/Amsterdam}"
     volumes:
-      - /media/artur/STORAGE1/data/config/sonarr:/config
-      - /media/artur/STORAGE1/data:/data
+      - /media/artur/STORAGE/data/config/sonarr:/config
+      - /media/artur/STORAGE/data:/data
     networks:
       - media_net
     healthcheck:
@@ -131,8 +131,8 @@ services:
       PGID: "1000"
       TZ: "${TZ:-Europe/Amsterdam}"
     volumes:
-      - /media/artur/STORAGE1/data/config/radarr:/config
-      - /media/artur/STORAGE1/data:/data
+      - /media/artur/STORAGE/data/config/radarr:/config
+      - /media/artur/STORAGE/data:/data
     networks:
       - media_net
     healthcheck:
@@ -152,7 +152,7 @@ services:
       PGID: "1000"
       TZ: "${TZ:-Europe/Amsterdam}"
     volumes:
-      - /media/artur/STORAGE1/data/config/prowlarr:/config
+      - /media/artur/STORAGE/data/config/prowlarr:/config
     networks:
       - media_net
     healthcheck:
@@ -172,9 +172,9 @@ services:
       PGID: "1000"
       TZ: "${TZ:-Europe/Amsterdam}"
     volumes:
-      - /media/artur/STORAGE1/data/config/bazarr:/config
-      - /media/artur/STORAGE1/data/media/movies:/data/movies
-      - /media/artur/STORAGE1/data/media/series:/data/series
+      - /media/artur/STORAGE/data/config/bazarr:/config
+      - /media/artur/STORAGE/data/media/movies:/data/movies
+      - /media/artur/STORAGE/data/media/series:/data/series
     networks:
       - media_net
     healthcheck:
@@ -198,7 +198,7 @@ services:
       PORT: "5055"
       TZ: "${TZ:-Europe/Amsterdam}"
     volumes:
-      - /media/artur/STORAGE1/data/config/seerr:/app/config
+      - /media/artur/STORAGE/data/config/seerr:/app/config
     healthcheck:
       test: wget --no-verbose --tries=1 --spider http://localhost:5055/api/v1/settings/public || exit 1
       start_period: 20s
@@ -219,8 +219,8 @@ services:
       TZ: "${TZ:-Europe/Amsterdam}"
       WEBUI_PORT: "8080"
     volumes:
-      - /media/artur/STORAGE1/data/config/qbittorrent:/config
-      - /media/artur/STORAGE1/data:/data
+      - /media/artur/STORAGE/data/config/qbittorrent:/config
+      - /media/artur/STORAGE/data:/data
     ports:
       - "6881:6881"
       - "6881:6881/udp"
@@ -244,7 +244,7 @@ services:
       FTLCONF_dns_listeningMode: "ALL"
       FTLCONF_dns_upstreams: "1.1.1.1;9.9.9.9"
     volumes:
-      - /media/artur/STORAGE1/data/config/pihole/etc-pihole:/etc/pihole
+      - /media/artur/STORAGE/data/config/pihole/etc-pihole:/etc/pihole
     ports:
       - "${SERVER_IP:?SERVER_IP must be set in .env}:53:53/tcp"
       - "${SERVER_IP:?SERVER_IP must be set in .env}:53:53/udp"

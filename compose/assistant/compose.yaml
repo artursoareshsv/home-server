@@ -1,0 +1,84 @@
+name: home-assistant
+
+services:
+  homeassistant:
+    # Home Assistant 2026.11.1; update deliberately and review the digest.
+    image: ghcr.io/home-assistant/home-assistant:2026.11.1@sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82
+    container_name: homeassistant
+    # Host networking lets Home Assistant discover devices on the LAN
+    # (mDNS/SSDP, LG webOS, Matter, Google Cast, etc.). It also means the
+    # web UI is reachable directly on port 8123.
+    network_mode: host
+    environment:
+      TZ: "${TZ:-Europe/Amsterdam}"
+    volumes:
+      - "${DATA_ROOT:-/media/artur/STORAGE/data}/config/homeassistant:/config"
+      # Persist Eufy event images/videos and other media across container
+      # recreation and updates (the integration writes to /media).
+      - "${DATA_ROOT:-/media/artur/STORAGE/data}/media/homeassistant:/media"
+      - /etc/localtime:/etc/localtime:ro
+      # Give the Bluetooth integration access to the host BlueZ stack
+      # (BLE sensors, Matter commissioning, etc.).
+      - /run/dbus:/run/dbus:ro
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8123/manifest.json', timeout=5)\""]
+      start_period: 60s
+      timeout: 10s
+      interval: 30s
+      retries: 5
+    restart: unless-stopped
+    # Home Assistant can take longer than Docker's default 10s to flush the
+    # recorder database and registries on shutdown. Give it room so a stop or
+    # update does not end in SIGKILL and an unclean SQLite shutdown.
+    stop_grace_period: 30s
+
+  matter-server:
+    # Matter.js Server 1.5.5; update deliberately and review the digest.
+    # Standalone Matter controller used by the Home Assistant Matter
+    # integration. Home Assistant Container cannot install the Matter add-on,
+    # so the controller runs as this separate service.
+    image: ghcr.io/matter-js/matterjs-server:1.5.5@sha256:ee149c7c67eff0e90f131e8f0d628f7b099591ec58473c8cda1209e8ae4df66e
+    container_name: matter-server
+    # Matter needs IPv6 and mDNS on the LAN. Home Assistant also uses host
+    # networking, so it reaches the server on 127.0.0.1:5580.
+    network_mode: host
+    environment:
+      TZ: "${TZ:-Europe/Amsterdam}"
+      # Only Home Assistant needs the WebSocket API and the BLE proxy.
+      LISTEN_ADDRESS: "127.0.0.1"
+      # Expose the /ble endpoint so Home Assistant can lend its Bluetooth
+      # adapter to the Matter server for BLE commissioning.
+      BLE_PROXY: "true"
+    volumes:
+      - "${DATA_ROOT:-/media/artur/STORAGE/data}/config/matter-server:/data"
+    read_only: true
+    restart: unless-stopped
+
+  mosquitto:
+    # Eclipse Mosquitto 2.1.2 (tag 2); update deliberately and review the digest.
+    image: eclipse-mosquitto:2@sha256:75d6662dee52c947dc9dd9c29f1d8d7ffef78ddaf38001caa09755681e8bbc98
+    container_name: mosquitto
+    environment:
+      TZ: "${TZ:-Europe/Amsterdam}"
+      # Used only by the container healthcheck.
+      MQTT_USER: "${MQTT_USER:?MQTT_USER must be set in .env}"
+      MQTT_PASSWORD: "${MQTT_PASSWORD:?MQTT_PASSWORD must be set in .env}"
+    ports:
+      # Publish on all host interfaces so both Home Assistant (host network,
+      # 127.0.0.1) and LAN devices (Tasmota/ESPHome) can reach the broker.
+      - "1883:1883"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - "${DATA_ROOT:-/media/artur/STORAGE/data}/config/mosquitto/passwd:/mosquitto/config/passwd:ro"
+      - "${DATA_ROOT:-/media/artur/STORAGE/data}/config/mosquitto/data:/mosquitto/data"
+      - "${DATA_ROOT:-/media/artur/STORAGE/data}/config/mosquitto/log:/mosquitto/log"
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_sub -h 127.0.0.1 -p 1883 -u \"$${MQTT_USER}\" -P \"$${MQTT_PASSWORD}\" -t '$$SYS/broker/uptime' -C 1 -W 3 >/dev/null"]
+      start_period: 10s
+      timeout: 5s
+      interval: 30s
+      retries: 3
+    restart: unless-stopped

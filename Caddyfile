@@ -126,6 +126,24 @@ http://homeassistant.home {
 		}
 	}
 
+	handle /tankarr {
+		redir /tankarr /tankarr/ 302
+	}
+	handle /tankarr/* {
+		reverse_proxy tankarr:8787 {
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle /komga {
+		redir /komga /komga/ 302
+	}
+	handle /komga/* {
+		reverse_proxy komga:25600 {
+			header_up X-Forwarded-Proto https
+		}
+	}
+
 	handle /pihole {
 		redir /pihole /pihole/admin
 	}

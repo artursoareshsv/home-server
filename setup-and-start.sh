@@ -3,7 +3,7 @@ set -euo pipefail
 
 APP_USER="${SUDO_USER:-$USER}"
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DATA_ROOT="/media/artur/STORAGE1/data"
+DATA_ROOT="/media/artur/STORAGE/data"
 
 load_env() {
   if [[ ! -f "${PROJECT_DIR}/.env" ]]; then

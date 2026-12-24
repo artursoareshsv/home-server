@@ -1,0 +1,38 @@
+name: home-runner
+
+services:
+  runner:
+    # Pinned to the image digest in use before the move; update deliberately.
+    image: myoung34/github-runner@sha256:f0b94c7531008879ca9fa3f6be716bf0f9e9c90cea7e81d2c4c42ef22b6fb603
+    container_name: gh-runner-ares-lab
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Org-scoped runner -> serves every repo in ares-lab-br
+      RUNNER_SCOPE: org
+      ORG_NAME: ares-lab-br
+
+      RUNNER_NAME: ares-lab-docker-01
+      # Ephemeral: one job per container, then it exits and compose starts a
+      # fresh one. Requires ACCESS_TOKEN (a PAT), not a 1-hour registration token.
+      EPHEMERAL: "true"
+      RANDOM_RUNNER_SUFFIX: "true"
+
+      LABELS: self-hosted,linux,x64,docker,ares-lab
+      DISABLE_AUTO_UPDATE: "true"
+      RUNNER_WORKDIR: /tmp/runner/work
+
+    volumes:
+      # Ephemeral job workspaces live outside config/ so Restic does not back them up.
+      - "${DATA_ROOT:-/media/artur/STORAGE/data}/runner/work:/tmp/runner/work"
+      # Uncomment ONLY if your jobs need to build/run Docker images.
+      # This gives every job root-equivalent control of the host.
+      # - /var/run/docker.sock:/var/run/docker.sock
+
+    security_opt:
+      - no-new-privileges:true
+
+    # Keep the container from eating the whole box
+    mem_limit: 4g
+    pids_limit: 2048

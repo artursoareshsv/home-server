@@ -1,0 +1,16 @@
+LEDVANCE / Tuya LAN scan — 2026-11-12, subnet 192.168.2.0/24
+
+Note: IPs can change via DHCP. If a device stops responding, re-run ./scan.sh
+and update the IP in tuya-local (or set a DHCP reservation in your router).
+
+IP             Device ID                  Product ID            Protocol
+192.168.2.4    bf57cf03ac73a092f0tbcc     keyhxhxkrkkxcvt7      3.3
+192.168.2.7    bfc45c6426e104c068iwdu     keyhxhxkrkkxcvt7      3.3
+192.168.2.9    bf11d1368ed419318bsvqv     key8u54q9dtru5jw      3.5
+192.168.2.10   bfa79ae7286b922e3dp1d3     keytg5kq8gvkv9dh      3.3
+192.168.2.11   bf468a2eaa2f5da192axqt     keytg5kq8gvkv9dh      3.3
+192.168.2.15   bf9c327a55e1473defjhr6     keytg5kq8gvkv9dh      3.3
+192.168.2.23   bfe587f8cba9f550831vkd     key8u54q9dtru5jw      3.5
+192.168.2.63   bf129a22b027542b52lk3o     jIRwsT5yLPJO41Po      3.3
+
+Products seen: 4 distinct product IDs, so likely 4 models (some repeated).
